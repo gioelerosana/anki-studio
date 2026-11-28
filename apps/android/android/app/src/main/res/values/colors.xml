@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Variabile background di packages/ui-kit/src/theme.css (chiaro), lo stesso dell'app desktop -->
+    <color name="app_background">#FCFCFC</color>
+</resources>

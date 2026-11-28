@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Primo piano dell'icona adattiva: le due carte di apps/web/public/icon.svg (coordinate
+     originali, 256 × 256), ridotte al 30% e centrate nel cerchio sicuro di 66 dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:scaleX="0.3" android:scaleY="0.3" android:translateX="14.64" android:translateY="19.65">
+        <group android:rotation="8" android:pivotX="138" android:pivotY="102">
+            <path android:fillColor="#C4C4CA" android:pathData="M84,52H192A14,14 0,0 1 206,66V138A14,14 0,0 1 192,152H84A14,14 0,0 1 70,138V66A14,14 0,0 1 84,52Z" />
+        </group>
+        <path android:fillColor="#18181B" android:pathData="M64,82H176A14,14 0,0 1 190,96V172A14,14 0,0 1 176,186H64A14,14 0,0 1 50,172V96A14,14 0,0 1 64,82Z" />
+        <path android:fillColor="#FAFAFA" android:pathData="M74,104H134A6,6 0,0 1 140,110V110A6,6 0,0 1 134,116H74A6,6 0,0 1 68,110V110A6,6 0,0 1 74,104Z" />
+        <path android:fillColor="#71717A" android:pathData="M73,126H111A5,5 0,0 1 116,131V131A5,5 0,0 1 111,136H73A5,5 0,0 1 68,131V131A5,5 0,0 1 73,126Z" />
+        <path android:fillColor="#3B6CF6" android:pathData="M129,154H165A9,9 0,0 1 174,163V163A9,9 0,0 1 165,172H129A9,9 0,0 1 120,163V163A9,9 0,0 1 129,154Z" />
+    </group>
+</vector>

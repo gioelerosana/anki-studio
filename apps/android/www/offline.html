@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Anki Studio</title>
+    <!--
+      Pagina d'errore dell'app Android (server.errorPath in capacitor.config.ts). Capacitor la
+      apre quando il server non risponde o risponde con un errore e la PWA non è ancora nel
+      service worker (di solito: primo avvio senza rete), oppure quando MainActivity trova una
+      WebView troppo vecchia (#webview). Sta su https://localhost, senza il bridge: niente
+      plugin, solo un link per riprovare. Colori come packages/ui-kit/src/theme.css.
+    -->
+    <style>
+      :root {
+        color-scheme: light dark;
+        --background: #fcfcfc;
+        --foreground: #171717;
+        --muted: #737373;
+        --border: #e5e5e5;
+        --primary: #171717;
+        --primary-foreground: #fafafa;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --background: #0a0a0a;
+          --foreground: #fafafa;
+          --muted: #a1a1a1;
+          --border: #262626;
+          --primary: #e5e5e5;
+          --primary-foreground: #171717;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: var(--background);
+        color: var(--foreground);
+        font: 15px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        -webkit-tap-highlight-color: transparent;
+      }
+      main {
+        display: flex;
+        min-height: 100%;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+          max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+        text-align: center;
+      }
+      svg {
+        width: 64px;
+        height: 64px;
+        border-radius: 14px;
+        border: 1px solid var(--border);
+      }
+      h1 {
+        margin: 8px 0 0;
+        font-size: 18px;
+        font-weight: 600;
+      }
+      p {
+        margin: 0;
+        max-width: 22rem;
+        color: var(--muted);
+      }
+      code {
+        font: 12px/1.4 ui-monospace, 'SF Mono', Menlo, monospace;
+        color: var(--muted);
+        word-break: break-all;
+      }
+      button {
+        margin-top: 8px;
+        min-height: 44px;
+        padding: 0 20px;
+        border: 0;
+        border-radius: 8px;
+        background: var(--primary);
+        color: var(--primary-foreground);
+        font: inherit;
+        font-weight: 500;
+      }
+      button:disabled {
+        opacity: 0.6;
+      }
+    </style>
+    <script src="config.js"></script>
+  </head>
+  <body>
+    <main>
+      <svg viewBox="0 0 256 256" aria-hidden="true">
+        <defs>
+          <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#ffffff" />
+            <stop offset="1" stop-color="#e4e4e7" />
+          </linearGradient>
+        </defs>
+        <rect width="256" height="256" fill="url(#bg)" />
+        <rect x="70" y="52" width="136" height="100" rx="14" fill="#c4c4ca" transform="rotate(8 138 102)" />
+        <rect x="50" y="82" width="140" height="104" rx="14" fill="#18181b" />
+        <rect x="68" y="104" width="72" height="12" rx="6" fill="#fafafa" />
+        <rect x="68" y="126" width="48" height="10" rx="5" fill="#71717a" />
+        <rect x="120" y="154" width="54" height="18" rx="9" fill="#3b6cf6" />
+      </svg>
+      <h1 id="title">Server non raggiungibile</h1>
+      <p id="message">
+        Anki Studio non riesce a parlare con il server. Controlla la connessione: l’app riprova da sola quando torna la rete.
+      </p>
+      <code id="server"></code>
+      <button id="retry" type="button">Riprova</button>
+    </main>
+    <script>
+      (function () {
+        var server = window.ANKI_SERVER_URL || '';
+        var retry = document.getElementById('retry');
+        document.getElementById('server').textContent = server.replace(/\/$/, '');
+
+        if (location.hash === '#webview') {
+          document.getElementById('title').textContent = 'Aggiorna la WebView di Android';
+          document.getElementById('message').textContent =
+            'Questo telefono ha una versione di Android System WebView troppo vecchia per Anki Studio. ' +
+            'Aggiornala (o aggiorna Chrome) dal Play Store e riapri l’app.';
+          retry.hidden = true;
+          return;
+        }
+
+        function open() {
+          if (!server) return;
+          retry.disabled = true;
+          location.replace(server);
+        }
+        retry.addEventListener('click', open);
+        // la rete torna: si riprova senza aspettare un tocco
+        window.addEventListener('online', open);
+      })();
+    </script>
+  </body>
+</html>

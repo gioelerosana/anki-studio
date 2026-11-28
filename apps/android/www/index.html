@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Anki Studio</title>
+    <!-- Non si apre mai: con server.url (capacitor.config.ts) la WebView parte dal server. Serve a
+         Capacitor, che vuole un index.html in webDir; se capitasse, porta comunque al server. -->
+    <script src="config.js"></script>
+    <script>
+      if (window.ANKI_SERVER_URL) location.replace(window.ANKI_SERVER_URL);
+    </script>
+  </head>
+  <body></body>
+</html>

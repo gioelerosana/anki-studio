@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!--
+      allowBackup e dataExtractionRules: niente copia dei dati dell'app (profilo della WebView con
+      il cookie di sessione) né nel backup su cloud né nel passaggio a un telefono nuovo.
+      usesCleartextTraffic: solo HTTPS, come vuole il cookie Secure della sessione.
+      appLabel: «Anki Studio», «Anki Studio Dev» nella build di debug (app/build.gradle); vale anche
+      per l'attività, che non ha un'etichetta sua.
+    -->
+    <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="${appLabel}"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme"
+        android:usesCleartextTraffic="false">
+
+        <!--
+          singleTask: una sola finestra dell'app, anche toccando di nuovo l'icona.
+          configChanges: rotazione, tastiera, tema chiaro/scuro e finestre ridimensionate non
+          ricreano l'attività (si perderebbe lo studio in corso); la PWA si adatta da sé.
+          adjustResize: con la tastiera aperta la pagina si accorcia e il campo resta visibile.
+        -->
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:windowSoftInputMode="adjustResize">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+        </activity>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+</manifest>
