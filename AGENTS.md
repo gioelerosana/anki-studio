@@ -35,6 +35,13 @@ come XMap Studio risolve una cosa, guarda là e fai lo stesso.
   127.0.0.1 con una copia locale della collezione (`~/.local/share/anki-studio`) e una chiave per
   avvio (`ANKI_DESKTOP_KEY`, header `X-Anki-Desktop-Key`) al posto di Authentik; sync con AnkiWeb.
   La PWA lo riconosce da `window.ankiDesktop` (`src/app/desktop.ts`).
+- `apps/android` — app Android (Capacitor 8): shell nativa che apre la PWA **dal server** (`server.url`,
+  stessa origine dell'API: login, cookie e CSRF come nel browser), con tasto indietro, barre di sistema,
+  splash, TTS nativo e schermo acceso. Il bridge nativo vale solo sull'origine del server: Authentik
+  resta nella WebView con `LoginNavigationPlugin`, mai con `allowNavigation`. La PWA lo riconosce da
+  `window.Capacitor` (`src/app/native.ts`, plugin in `src/native/android.ts`, chunk a parte). Build solo
+  su GitHub Actions (`.github/workflows/android.yml`): APK di prova sulle PR, release firmata ai tag
+  ([`apps/android/README.md`](apps/android/README.md)).
 - `PKGBUILD` (root) e `packaging/arch/` — pacchetto Arch `anki-studio-git` dell'app desktop,
   versione `r<numero di commit>.g<hash>` ([`packaging/arch/README.md`](packaging/arch/README.md)).
 - `Dockerfile` — **un'unica immagine** (PWA + API, un processo, utente 1000:1000, compatibile con
@@ -65,6 +72,8 @@ come XMap Studio risolve una cosa, guarda là e fai lo stesso.
 ```bash
 pnpm typecheck && pnpm build      # frontend
 pnpm test:api                     # backend (pytest)
+# se tocchi apps/android: pnpm --filter @anki-studio/android test && pnpm --filter @anki-studio/android sync
+# (l'APK lo compila la CI, workflow Android; in locale serve JDK 21 + Android SDK, README dell'app)
 # se tocchi apps/desktop o il PKGBUILD: pnpm desktop (prova con ANKI_DATA_DIR di prova) e
 # ANKI_STUDIO_REF=HEAD makepkg (pacchetto del commit corrente, senza installarlo)
 # se tocchi Dockerfile, app/web.py, dipendenze o deploy (su myserv la build vuole --network host):
@@ -113,7 +122,8 @@ e il suo «ok» sblocca i passi 3–6.
 4. **Immagine**: la crea la CI al tag. Da `main` aggiornato scegli il numero successivo
    (`git tag --sort=-v:refname | head -1`; `vAA.V.M`, vedi README «Numerazione») e
    `git tag -a vX.Y.Z -m "Anki Studio X.Y.Z" && git push origin vX.Y.Z`. Aspetta il workflow
-   **Pubblica su GHCR** (`gh run watch`) e leggi nel riepilogo il riferimento
+   **Pubblica su GHCR** (`gh run watch`; il tag fa partire anche il workflow **Android**, che allega
+   l'APK firmato alla GitHub Release) e leggi nel riepilogo il riferimento
    `ghcr.io/gioelerosana/anki-studio:X.Y.Z@sha256:…` (o
    `docker buildx imagetools inspect ghcr.io/gioelerosana/anki-studio:X.Y.Z`).
 5. **Aggiornamento del server in un nuovo thread nel progetto `stack`** (`/home/ubuntu/stack`).
@@ -163,6 +173,12 @@ e il suo «ok» sblocca i passi 3–6.
 - [x] App Electron con backend locale e copia locale della collezione, sync con AnkiWeb, pacchetto Arch `-git`
 - [x] Telecomando dal telefono tramite il server (ponte in uscita, token con scope `remote`)
 - [ ] Prima sync della copia locale con l'account AnkiWeb vero e prova offline
+
+**Android (`apps/android`)**
+- [x] App Capacitor con la PWA dal server, plugin nativi (indietro, barre, splash, TTS, schermo acceso), build e release firmata su GitHub Actions
+- [ ] Prima prova su un telefono vero (login Authentik, offline, tasto indietro, audio e TTS, telecomando)
+- [ ] Chiave di firma nei secrets e prima release `vX.Y.Z` con l'APK allegato
+- [ ] Passkey nel login: `assetlinks.json` su auth.jshep.xyz nello stack (`apps/android/README.md`)
 
 **Immagine e deploy**
 - [x] Immagine Docker unica (PWA servita da FastAPI), multi-arch, hardening, versione in `/api/health`

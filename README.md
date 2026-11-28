@@ -19,6 +19,7 @@ iPad (PWA) ──HTTPS──▶ Traefik ──▶ anki-studio (un container, un 
 | `.github/workflows/ci.yml` | CI su PR e push, pubblicazione su GHCR ai tag `vX.Y.Z` |
 | `deploy/stack` | Proposta di integrazione nello stack di myserv ([deploy/stack/README.md](deploy/stack/README.md)) |
 | `scripts/smoke-test-image.sh` | Avvio di prova di un'immagine con l'hardening di produzione |
+| `apps/android` | App Android (Capacitor): la PWA dal server con i plugin nativi, build su GitHub Actions ([apps/android/README.md](apps/android/README.md)) |
 | `apps/desktop`, `PKGBUILD` | App desktop per Arch (Electron + backend locale, copia locale della collezione) ([packaging/arch/README.md](packaging/arch/README.md)) |
 
 ## App desktop (Arch Linux)
@@ -31,6 +32,14 @@ makepkg -si      # dalla root: compila l'ultimo main, versione r<commit>.g<hash>
 ```
 
 Tutto in [packaging/arch/README.md](packaging/arch/README.md).
+
+## App Android
+
+La stessa PWA in un'app Android fatta con Capacitor: la WebView la apre dal server (login con
+Authentik, aggiornamenti della PWA senza aggiornare l'APK) e la parte nativa aggiunge tasto
+indietro, barre di sistema, splash, sintesi vocale e schermo acceso. L'APK lo compila GitHub
+Actions: di prova a ogni PR, firmato e allegato alla release a ogni tag `vX.Y.Z`. Tutto in
+[apps/android/README.md](apps/android/README.md).
 
 ## L'immagine Docker
 
@@ -132,7 +141,9 @@ pre-release sono `vAA.V.M-rc.N`.
    git push origin v26.0.1
    ```
    Il job **Pubblica su GHCR** scrive nel riepilogo il riferimento da pinnare,
-   `ghcr.io/gioelerosana/anki-studio:26.0.1@sha256:…`.
+   `ghcr.io/gioelerosana/anki-studio:26.0.1@sha256:…`. Lo stesso tag fa partire anche il
+   workflow **Android**, che allega alla GitHub Release l'APK firmato (servono i secrets della
+   chiave, [apps/android/README.md](apps/android/README.md#chiave-di-firma-una-volta-sola)).
 3. **Visibilità del package** (solo la prima volta). Un package nuovo su GHCR nasce privato.
    - *Pubblico* (più semplice, il codice non contiene segreti): GitHub → il tuo profilo →
      Packages → `anki-studio` → Package settings → Change visibility → Public.
