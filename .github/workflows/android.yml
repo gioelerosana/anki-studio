@@ -73,20 +73,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Server e versione
+        # gli input passano solo dall'ambiente, e ci-config.sh li valida prima di $GITHUB_ENV
         env:
           INPUT_SERVER_URL: ${{ inputs.server_url }}
           INPUT_AUTH_HOSTS: ${{ inputs.auth_hosts }}
           VAR_SERVER_URL: ${{ vars.ANKI_SERVER_URL }}
           VAR_AUTH_HOSTS: ${{ vars.ANKI_AUTH_HOSTS }}
-        # i valori li controllano capacitor.config.ts e scripts/prepare-www.mjs (solo https, host validi)
         run: |
-          server="${INPUT_SERVER_URL:-${VAR_SERVER_URL:-https://anki.jshep.xyz}}"
-          hosts="${INPUT_AUTH_HOSTS:-${VAR_AUTH_HOSTS:-auth.jshep.xyz}}"
-          [ "$hosts" = "-" ] && hosts=""
-          {
-            echo "ANKI_SERVER_URL=$server"
-            echo "ANKI_AUTH_HOSTS=$hosts"
-          } >> "$GITHUB_ENV"
+          apps/android/scripts/ci-config.sh
           node apps/android/scripts/version.mjs >> "$GITHUB_ENV"
 
       - name: Controlli
@@ -156,10 +150,7 @@ jobs:
           VAR_SERVER_URL: ${{ vars.ANKI_SERVER_URL }}
           VAR_AUTH_HOSTS: ${{ vars.ANKI_AUTH_HOSTS }}
         run: |
-          {
-            echo "ANKI_SERVER_URL=${VAR_SERVER_URL:-https://anki.jshep.xyz}"
-            echo "ANKI_AUTH_HOSTS=${VAR_AUTH_HOSTS:-auth.jshep.xyz}"
-          } >> "$GITHUB_ENV"
+          apps/android/scripts/ci-config.sh
           # vAA.V.M o vAA.V.M-rc.N, altrimenti si ferma qui
           node apps/android/scripts/version.mjs >> "$GITHUB_ENV"
 
@@ -196,7 +187,7 @@ jobs:
         env:
           EXPECTED_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
         run: |
-          build_tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
           out=apps/android/android/app/build/outputs
           apk="$RUNNER_TEMP/anki-studio-$ANKI_ANDROID_VERSION_NAME.apk"
           aab="$RUNNER_TEMP/anki-studio-$ANKI_ANDROID_VERSION_NAME.aab"
@@ -237,8 +228,28 @@ jobs:
           AAB: ${{ steps.files.outputs.aab }}
           SUMS: ${{ steps.files.outputs.sums }}
           CERT: ${{ steps.files.outputs.cert }}
+        # Release nuova: creata con gli allegati, così non è mai pubblica vuota (gh la pubblica
+        # dopo il caricamento). Release già esistente (avvio ripetuto, o creata a mano): gli
+        # allegati Android si caricano tutti insieme o nessuno. Una build nuova non è identica
+        # byte per byte alla precedente, quindi APK, AAB e somme SHA-256 devono venire dalla
+        # stessa run: mai sostituire né completare un insieme già pubblicato.
         run: |
-          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+          assets=("$APK" "$AAB" "$SUMS")
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            existing="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+            present=0
+            for file in "${assets[@]}"; do
+              grep -qxF "$(basename "$file")" <<< "$existing" && present=$((present + 1))
+            done
+            if [ "$present" -eq "${#assets[@]}" ]; then
+              echo "::notice::La release $TAG ha già APK, AAB e somme: restano quelli"
+            elif [ "$present" -eq 0 ]; then
+              gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" "${assets[@]}"
+            else
+              echo "::error::La release $TAG ha solo una parte degli allegati Android: cancellali dalla release e rilancia il job"
+              exit 1
+            fi
+          else
             prerelease=()
             [[ "$TAG" == *-* ]] && prerelease=(--prerelease)
             notes="$(printf '%s\n\n%s\n\n%s\n' \
@@ -246,9 +257,8 @@ jobs:
               "Server: \`$ANKI_SERVER_URL\`. La PWA arriva dal server: l'APK serve solo quando cambia la parte nativa." \
               "Certificato di firma (SHA-256): \`$CERT\`")"
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
-              --title "Anki Studio $ANKI_ANDROID_VERSION_NAME" --notes "$notes" "${prerelease[@]}"
+              --title "Anki Studio $ANKI_ANDROID_VERSION_NAME" --notes "$notes" "${prerelease[@]}" "${assets[@]}"
           fi
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$APK" "$AAB" "$SUMS"
           {
             echo "### App Android $ANKI_ANDROID_VERSION_NAME"
             echo
