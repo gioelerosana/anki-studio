@@ -38,7 +38,8 @@ come XMap Studio risolve una cosa, guarda là e fai lo stesso.
 - `apps/android` — app Android (Capacitor 8): shell nativa che apre la PWA **dal server** (`server.url`,
   stessa origine dell'API: login, cookie e CSRF come nel browser), con tasto indietro, barre di sistema,
   splash, TTS nativo e schermo acceso. Il bridge nativo vale solo sull'origine del server: Authentik
-  resta nella WebView con `LoginNavigationPlugin`, mai con `allowNavigation`. La PWA lo riconosce da
+  resta nella WebView con `LoginNavigationPlugin`, mai con `allowNavigation`, e `AppWebView` non
+  registra oggetti con `addJavascriptInterface` (visibili a ogni origine). La PWA lo riconosce da
   `window.Capacitor` (`src/app/native.ts`, plugin in `src/native/android.ts`, chunk a parte). Build solo
   su GitHub Actions (`.github/workflows/android.yml`): APK di prova sulle PR, release firmata ai tag
   ([`apps/android/README.md`](apps/android/README.md)).
