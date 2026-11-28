@@ -25,7 +25,8 @@ parti, un login diverso da quello della PWA. Così invece:
 - ogni versione nuova della PWA arriva **senza aggiornare l'APK** (che serve solo quando cambia la
   parte nativa);
 - l'offline lo fa il service worker della PWA, come su iPad: dopo il primo avvio la shell parte
-  anche senza rete. Al primo avvio senza rete c'è la pagina locale `www/offline.html`.
+  anche senza rete. Al primo avvio senza rete c'è la pagina locale `offline.html` (sorgente in
+  `www-src/`, l'indirizzo del server ce lo scrive `scripts/prepare-www.mjs`).
 
 L'APK è legato al server per cui è compilato (`ANKI_SERVER_URL`, vedi sotto).
 
@@ -33,7 +34,7 @@ L'APK è legato al server per cui è compilato (`ANKI_SERVER_URL`, vedi sotto).
 
 | | Dove |
 |---|---|
-| **Tasto/gesto indietro**: chiude dialog e menu (con lo stesso Esc della tastiera), poi torna alla schermata madre come il pulsante in alto a sinistra; dalla home manda l'app in secondo piano | `apps/web/src/native/android.ts`, `parentRoute` in `apps/web/src/app/route.ts` |
+| **Tasto/gesto indietro**: chiude dialog e menu (con lo stesso Esc della tastiera), poi lo stato della schermata (es. il dettaglio della Libreria, che chiede conferma se ci sono modifiche), poi torna alla schermata madre come il pulsante in alto a sinistra; dalla home manda l'app in secondo piano. Sulle pagine di Authentik e d'errore segue la cronologia | `MainActivity.java` chiede alla pagina `window.ankiStudioBack()`: `apps/web/src/app/native.ts`, `app/back.ts`, `parentRoute` in `app/route.ts` |
 | **Barre di sistema**: la PWA disegna sotto status bar e barra di navigazione (edge-to-edge, `env(safe-area-inset-*)`), con icone chiare o scure secondo il tema dell'app | plugin `SystemBars` di Capacitor |
 | **Splash** con l'icona sul colore dell'app (chiaro o scuro), finché la PWA non è montata | `res/values/styles.xml`, `native/android.ts` |
 | **Sintesi vocale** per `{{tts …}}`: la WebView di Android non ha `speechSynthesis` | `@capacitor-community/text-to-speech`, `study/audio.ts` |
@@ -52,19 +53,22 @@ controllato prima dell'uso: una PWA nuova in un APK vecchio non si rompe.
   origini ammesse. Per questo Authentik non sta in `server.allowNavigation` (che darebbe anche a lui
   il bridge): restano nella WebView le sue pagine grazie a `LoginNavigationPlugin`, che risponde
   solo «questa navigazione resta qui?» (https, host esatto, porta standard).
-- **Niente oggetti JavaScript globali.** `CapacitorCookies` e `CapacitorHttp` sono spenti (fetch e
-  cookie restano quelli della WebView), ma Capacitor registra comunque i loro oggetti con
-  `addJavascriptInterface`, visibili a ogni frame di ogni origine (`setCookie()` scriverebbe cookie
-  per qualunque dominio): `MainActivity` li toglie prima della prima pagina.
-- **WebView minima.** Senza `DOCUMENT_START_SCRIPT` e `WEB_MESSAGE_LISTENER` Capacitor ripiega su
-  un proxy che segue i redirect da sé e perde gli header (il login si romperebbe) e su un oggetto
-  globale: l'app mostra invece «Aggiorna la WebView di Android». Versione minima 120
-  (`minWebViewVersion`); da 140 gli inset della safe area arrivano alla pagina, sotto Capacitor
-  mette margini alla vista.
+- **Niente oggetti JavaScript globali.** `addJavascriptInterface` espone un oggetto a ogni frame
+  di ogni origine e non si può limitare. Capacitor ne registra tre: quelli di `CapacitorCookies` e
+  `CapacitorHttp` anche con i plugin spenti (`setCookie()` scriverebbe cookie per qualunque
+  dominio) e `androidBridge` come ripiego del WebMessageListener. `AppWebView` (che sostituisce la
+  WebView di Capacitor nel layout) non li registra mai. Fetch e cookie restano quelli della WebView.
+- **WebView minima, controllata prima di creare il bridge.** Senza `DOCUMENT_START_SCRIPT` e
+  `WEB_MESSAGE_LISTENER` Capacitor ripiegherebbe su un proxy che segue i redirect da sé e perde gli
+  header (il login si romperebbe): `MainActivity` non avvia nemmeno il bridge e propone di
+  aggiornare Android System WebView dal Play Store. Versione minima 120 (`minWebViewVersion`); da
+  140 gli inset della safe area arrivano alla pagina, sotto Capacitor mette margini alla vista e
+  le icone delle barre seguono il tema del sistema.
 - **Solo HTTPS**, niente contenuto misto, niente backup dei dati dell'app (il profilo della WebView
   contiene il cookie di sessione): sul telefono nuovo si rifà il login.
 - **Pagina d'errore solo per errori veri**: rete assente o 5xx del server. Le pagine d'errore di
-  Authentik si vedono come sono (`AppWebViewClient.java`).
+  Authentik si vedono come sono (`AppWebViewClient.java`). Sulle pagine che non sono la PWA le
+  icone delle barre tornano al tema del sistema.
 - Debug remoto della WebView (`chrome://inspect`) e log dei plugin **solo nella build di prova**.
 
 ## Build e installazione
@@ -153,16 +157,17 @@ gli altri metodi. Per attivarle serve, nello stack, `https://auth.jshep.xyz/.wel
 ]
 ```
 
-(per la build di prova, un secondo elemento con `org.joel.anki_studio.debug` e l'impronta di
-`debug.keystore`, `BB:89:4B:B4:59:60:66:44:88:16:B7:7F:26:A4:00:AF:1D:1E:2B:EC:34:FC:12:34:6F:38:E3:BD:E8:07:D8:79`).
-Il riempimento automatico delle passkey nel campo utente (`mediation: "conditional"`) nella WebView
+Solo il certificato di **release**, mai quello di `debug.keystore`: la chiave di debug è
+pubblica, e chiunque potrebbe firmare con lei un'app che si spaccia per la build di prova e
+chiedere le passkey di Authentik. Nella build di prova le passkey quindi non funzionano (o si usa
+un dominio di login di prova a parte). Il riempimento automatico delle passkey nel campo utente (`mediation: "conditional"`) nella WebView
 non c'è: si tocca il pulsante della passkey.
 
 ## Sviluppo in locale
 
 ```bash
 pnpm install
-pnpm --filter @anki-studio/android sync    # www/config.js + cap sync android
+pnpm --filter @anki-studio/android sync    # www/ da www-src/ + cap sync android
 # poi Android Studio su apps/android/android, oppure con JDK 21 e l'Android SDK:
 cd apps/android/android && ./gradlew assembleDebug
 ```
@@ -173,7 +178,8 @@ sono nel repository. Su myserv (aarch64) la build funziona con JDK 21 e SDK scar
 `aapt2` è solo x86_64 e gira grazie a box64.
 
 `android/` è il progetto di `cap add android` con poche modifiche, tutte commentate:
-`MainActivity`, `LoginNavigationPlugin`, `AppWebViewClient`, icone vettoriali (da
+`MainActivity`, `AppWebView` (con il layout `capacitor_bridge_layout_main.xml` che la usa),
+`LoginNavigationPlugin`, `AppWebViewClient`, icone vettoriali (da
 `apps/web/public/icon.svg`, con l'icona a tema di Android 13), tema chiaro/scuro, manifest e
 `app/build.gradle` (versione, firma, build di prova). `minSdk` 26 (Android 8): così le icone sono
 solo vettoriali.
@@ -183,14 +189,15 @@ solo vettoriali.
 1. Primo avvio con la rete: splash, login con Authentik nella app (non nel browser), poi i mazzi.
 2. Chiudi l'app dal multitasking e riaprila: niente nuovo login.
 3. Modalità aereo e riapertura: la PWA parte dalla cache (le schermate mostrano il loro errore);
-   con l'app appena installata e senza rete, la pagina «Server non raggiungibile», che riprova
-   da sola quando torna la rete.
+   con l'app appena installata e senza rete, la pagina «Server non raggiungibile»: «Riprova»
+   apre il server, e riprova da sola quando torna la rete.
 4. Tasto indietro: chiude un menu o un dialog, dallo studio torna ai mazzi, dai mazzi manda
-   l'app in secondo piano.
+   l'app in secondo piano; nella pagina di login di Authentik torna indietro di una pagina.
 5. Tema scuro (dell'app e del sistema): icone della status bar leggibili, niente lampo bianco.
 6. Carte con audio e con `{{tts}}`: suonano da sole; cambiando carta l'audio precedente si ferma.
 7. Telecomando: lo schermo resta acceso; dopo lo standby si riconnette.
 8. Un link in una carta si apre nel browser; «Esci» porta al logout di Authentik.
 9. Nella build di prova, da `chrome://inspect` sul computer: in console
-   `typeof CapacitorCookiesAndroidInterface` deve essere `"undefined"`, e su una pagina di
-   Authentik anche `typeof androidBridge`.
+   `typeof CapacitorCookiesAndroidInterface` e `typeof CapacitorHttpAndroidInterface` devono
+   essere `"undefined"`; su una pagina di Authentik anche `typeof androidBridge` e
+   `typeof Capacitor`.

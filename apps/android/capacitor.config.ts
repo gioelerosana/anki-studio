@@ -57,7 +57,7 @@ const version: string =
 const config: CapacitorConfig = {
   appId: 'org.joel.anki_studio',
   appName: 'Anki Studio',
-  // solo la pagina d'errore (offline.html) e il suo config.js: la PWA arriva dal server
+  // solo la pagina d'errore (offline.html, da www-src/ con scripts/prepare-www.mjs): la PWA arriva dal server
   webDir: 'www',
   // log delle chiamate ai plugin solo nelle build di debug: il TTS passerebbe il testo delle carte
   loggingBehavior: 'debug',
@@ -98,7 +98,7 @@ const config: CapacitorConfig = {
       initialViewportFitValueHint: 'cover',
     },
     SplashScreen: {
-      // la nasconde la PWA appena montata (src/native/android.ts); questo è il limite di
+      // la nasconde la PWA appena montata (App.tsx, src/native/android.ts); questo è il limite di
       // sicurezza, per la pagina d'errore e per Authentik, che non hanno il bridge.
       // Colori e icona sono nel tema (res/values*/styles.xml), chiaro o scuro col sistema.
       launchAutoHide: true,

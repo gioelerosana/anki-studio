@@ -30,7 +30,18 @@ describe('androidVersion', () => {
   });
 
   it('rifiuta tag fuori schema', () => {
-    for (const refName of ['26.0.1', 'v2026.0.1', 'v26.100.1', 'v26.0.1-beta.1', 'v26.0.1-rc.0', 'v26.0.1-rc.99']) {
+    for (const refName of [
+      '26.0.1',
+      'v2026.0.1',
+      'v26.100.1',
+      'v26.0.1-beta.1',
+      'v26.0.1-rc.0',
+      'v26.0.1-rc.99',
+      // zeri iniziali: stesso versionCode di v26.2.4 e di rc.1
+      'v26.02.4',
+      'v26.2.04',
+      'v26.0.1-rc.01',
+    ]) {
       assert.throws(() => androidVersion({ ...base, refType: 'tag', refName }), refName);
     }
   });

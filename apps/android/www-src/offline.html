@@ -6,10 +6,12 @@
     <title>Anki Studio</title>
     <!--
       Pagina d'errore dell'app Android (server.errorPath in capacitor.config.ts). Capacitor la
-      apre quando il server non risponde o risponde con un errore e la PWA non è ancora nel
-      service worker (di solito: primo avvio senza rete), oppure quando MainActivity trova una
-      WebView troppo vecchia (#webview). Sta su https://localhost, senza il bridge: niente
-      plugin, solo un link per riprovare. Colori come packages/ui-kit/src/theme.css.
+      apre quando il server non risponde o risponde con un 5xx e la PWA non è ancora nel service
+      worker (di solito: primo avvio senza rete). Sta su https://localhost, senza il bridge: niente
+      plugin, solo un link per riprovare. Autosufficiente: Capacitor serve dall'APK solo questo
+      file (una richiesta a https://localhost/altro andrebbe in rete), quindi stili, icona e
+      indirizzo del server sono qui dentro; l'indirizzo lo scrive scripts/prepare-www.mjs.
+      Colori come packages/ui-kit/src/theme.css.
     -->
     <style>
       :root {
@@ -90,7 +92,9 @@
         opacity: 0.6;
       }
     </style>
-    <script src="config.js"></script>
+    <script>
+      window.ANKI_SERVER_URL = __ANKI_SERVER_URL__;
+    </script>
   </head>
   <body>
     <main>
@@ -120,15 +124,6 @@
         var server = window.ANKI_SERVER_URL || '';
         var retry = document.getElementById('retry');
         document.getElementById('server').textContent = server.replace(/\/$/, '');
-
-        if (location.hash === '#webview') {
-          document.getElementById('title').textContent = 'Aggiorna la WebView di Android';
-          document.getElementById('message').textContent =
-            'Questo telefono ha una versione di Android System WebView troppo vecchia per Anki Studio. ' +
-            'Aggiornala (o aggiorna Chrome) dal Play Store e riapri l’app.';
-          retry.hidden = true;
-          return;
-        }
 
         function open() {
           if (!server) return;

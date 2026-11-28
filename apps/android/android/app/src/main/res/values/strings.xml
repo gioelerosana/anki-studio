@@ -4,4 +4,10 @@
     <string name="title_activity_main">Anki Studio</string>
     <string name="package_name">org.joel.anki_studio</string>
     <string name="custom_url_scheme">org.joel.anki_studio</string>
+
+    <!-- MainActivity: WebView troppo vecchia o senza le funzioni che servono al bridge -->
+    <string name="webview_update_title">Aggiorna la WebView di Android</string>
+    <string name="webview_update_message">Anki Studio ha bisogno di una versione più recente di Android System WebView. Aggiornala (o aggiorna Chrome) dal Play Store e riapri l’app.</string>
+    <string name="webview_update_open_store">Apri il Play Store</string>
+    <string name="webview_update_close">Chiudi</string>
 </resources>

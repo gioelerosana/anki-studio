@@ -16,7 +16,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const TAG = /^v(\d{2})\.(\d{1,2})\.(\d{1,2})(?:-rc\.(\d{1,2}))?$/;
+// niente zeri iniziali: v26.02.04 e v26.2.4 darebbero lo stesso versionCode
+const TAG = /^v(\d{2})\.(0|[1-9]\d?)\.(0|[1-9]\d?)(?:-rc\.([1-9]\d?))?$/;
 
 /**
  * @param {{ refType?: string, refName?: string, runNumber?: string | number, sha?: string, packageVersion: string }} input
@@ -28,7 +29,7 @@ export function androidVersion({ refType, refName, runNumber, sha, packageVersio
     if (!match) throw new Error(`il tag ${refName} non è vAA.V.M o vAA.V.M-rc.N`);
     const [year, major, minor] = match.slice(1, 4).map(Number);
     const rc = match[4] === undefined ? null : Number(match[4]);
-    if (rc !== null && (rc < 1 || rc > 98)) throw new Error(`rc.${rc}: le pre-release vanno da rc.1 a rc.98`);
+    if (rc !== null && rc > 98) throw new Error(`rc.${rc}: le pre-release vanno da rc.1 a rc.98`);
     return {
       name: `${year}.${major}.${minor}${rc === null ? '' : `-rc.${rc}`}`,
       code: year * 1_000_000 + major * 10_000 + minor * 100 + (rc ?? 99),
