@@ -10,9 +10,13 @@
  * poi mazzo aperto dal telefono): il browser blocca audio e sintesi vocale e non c'è modo di
  * sbloccarli da remoto. `useAudioUnlocked()` lo dice, così la PWA chiede un clic sulla
  * pagina; il primo clic o tasto ovunque sblocca (listener globale qui sotto).
+ *
+ * Nell'app Android la WebView non ha una sintesi vocale che funzioni (`speechSynthesis` manca o
+ * non parla): `{{tts …}}` passa dal motore TTS di Android (native/android.ts).
  */
 import { useSyncExternalStore } from 'react';
 import type { AvItem } from '../api/types';
+import { androidApp, androidNative } from '../app/native';
 
 // WAV di 1 campione di silenzio: basta a sbloccare l'elemento.
 const SILENCE =
@@ -31,7 +35,7 @@ function audio(): HTMLAudioElement {
   return element;
 }
 
-const speech = (): SpeechSynthesis | null => ('speechSynthesis' in window ? window.speechSynthesis : null);
+const speech = (): SpeechSynthesis | null => (!androidApp && 'speechSynthesis' in window ? window.speechSynthesis : null);
 
 /** Da chiamare dentro un gesto dell'utente (tap, clic, tasto). Idempotente. */
 export function primeAudio(): void {
@@ -57,6 +61,8 @@ export function primeAudio(): void {
  */
 const unlockListeners = new Set<() => void>();
 let unlocked = (() => {
+  // nell'app Android la WebView fa partire l'audio anche senza gesto (Capacitor la configura così)
+  if (androidApp) return true;
   const activation = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
   return activation ? activation.hasBeenActive : true;
 })();
@@ -105,6 +111,14 @@ function playNext(gen: number): void {
     el.onerror = () => playNext(gen);
     el.src = item.url;
     el.play().catch(() => playNext(gen));
+  } else if (item.type === 'tts' && item.text && androidApp) {
+    const text = item.text;
+    void androidNative()
+      ?.then((native) => native.speak(text, item.lang, item.speed))
+      .then(
+        () => playNext(gen),
+        () => playNext(gen),
+      );
   } else if (item.type === 'tts' && item.text) {
     const synth = speech();
     if (!synth) return playNext(gen);
@@ -137,4 +151,5 @@ export function stopAv(): void {
     element.pause();
   }
   speech()?.cancel();
+  if (androidApp) void androidNative()?.then((native) => native.stopSpeaking()).catch(() => {});
 }
