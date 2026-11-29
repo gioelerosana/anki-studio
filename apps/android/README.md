@@ -151,7 +151,7 @@ gli altri metodi. Per attivarle serve, nello stack, `https://auth.jshep.xyz/.wel
     "target": {
       "namespace": "android_app",
       "package_name": "org.joel.anki_studio",
-      "sha256_cert_fingerprints": ["<impronta SHA-256 della chiave di release>"]
+      "sha256_cert_fingerprints": ["52:E7:86:2B:20:44:6E:F5:CF:4D:0D:C2:26:71:B8:C9:B1:D8:62:8D:BF:02:72:94:51:B6:39:96:E7:7B:6E:BC"]
     }
   }
 ]

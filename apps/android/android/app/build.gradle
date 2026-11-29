@@ -80,6 +80,9 @@ dependencies {
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     // WebViewFeature e WebSettingsCompat in MainActivity (la stessa versione di Capacitor)
     implementation "androidx.webkit:webkit:$androidxWebkitVersion"
+    // Credential Manager collega WebAuthn della WebView al gestore di passkey del dispositivo.
+    implementation "androidx.credentials:credentials:1.6.0"
+    implementation "androidx.credentials:credentials-play-services-auth:1.6.0"
     implementation project(':capacitor-android')
     implementation project(':capacitor-cordova-android-plugins')
 }
