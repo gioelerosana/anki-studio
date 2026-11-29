@@ -58,9 +58,17 @@ async function put(request, response) {
   await cache.put(request, response);
 }
 
-// Navigazioni: rete prima (per vedere subito una nuova versione), con timeout,
+// Per le navigazioni diverse dalla home si prova la rete con un timeout,
 // poi la shell in cache.
 async function handleNavigation(event) {
+  // La home precache e i suoi bundle appartengono alla stessa build. Il browser
+  // controlla gli aggiornamenti del worker in parallelo all'apertura.
+  const url = new URL(event.request.url);
+  if (url.pathname === new URL(SHELL).pathname && !url.search) {
+    const cache = await caches.open(CACHE);
+    const shell = await cache.match(scoped('index.html'));
+    if (shell) return shell;
+  }
   const network = fetch(event.request);
   try {
     const response = await withTimeout(network, NAVIGATION_TIMEOUT_MS);

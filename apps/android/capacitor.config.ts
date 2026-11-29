@@ -102,7 +102,7 @@ const config: CapacitorConfig = {
       // sicurezza, per la pagina d'errore e per Authentik, che non hanno il bridge.
       // Colori e icona sono nel tema (res/values*/styles.xml), chiaro o scuro col sistema.
       launchAutoHide: true,
-      launchShowDuration: 4000,
+      launchShowDuration: 250,
       launchFadeOutDuration: 150,
       showSpinner: false,
     },
