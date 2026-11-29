@@ -2,7 +2,9 @@
  * Shell dell'app: prima l'accesso con Authentik (app/auth.tsx), poi le schermate
  * scelte dall'hash (app/route.ts): mazzi, studio, aggiungi, libreria, impostazioni, telecomando.
  */
+import { useEffect } from 'react';
 import { AuthGate } from './app/auth';
+import { androidApp, androidShellMounted } from './app/native';
 import { useRoute, type Route } from './app/route';
 import { ToastProvider } from './app/toasts';
 import { AddScreen } from './screens/AddScreen';
@@ -18,6 +20,10 @@ import { SyncProvider } from './sync/SyncProvider';
 export function App() {
   // tema e animazioni valgono anche nella schermata di accesso
   useSettings();
+  // app Android: lo splash resta finché la shell non è montata
+  useEffect(() => {
+    if (androidApp) androidShellMounted();
+  }, []);
   return (
     <ToastProvider>
       <div className="flex h-dvh w-screen flex-col overflow-hidden bg-background text-foreground">

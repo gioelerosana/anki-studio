@@ -23,6 +23,7 @@ import { Banner, Button, EmptyHint, IconButton, Menu, Spinner, cn, type MenuItem
 import { AppHeaderBar } from '../app/AppHeaderBar';
 import { api } from '../api/client';
 import type { DeckNode, Rating, RemoteCommand, RemoteDeck, RemoteScreenState } from '../api/types';
+import { androidNative } from '../app/native';
 import { navigate } from '../app/route';
 import { useToast } from '../app/toasts';
 import { DeckList } from '../components/DeckList';
@@ -59,6 +60,12 @@ const stepKey = (s: RemoteScreenState | null) => (s ? `${s.view}:${s.deck_id}:${
 /** Schermo acceso finché il telecomando è aperto: iOS lo rilascia quando la PWA va in background. */
 function useWakeLock() {
   useEffect(() => {
+    // nell'app Android la WebView non ha la Wake Lock API: ci pensa il flag della finestra
+    const native = androidNative();
+    if (native) {
+      void native.then((n) => n.keepAwake(true)).catch(() => {});
+      return () => void native.then((n) => n.keepAwake(false)).catch(() => {});
+    }
     if (!('wakeLock' in navigator)) return;
     let lock: WakeLockSentinel | null = null;
     let disposed = false;

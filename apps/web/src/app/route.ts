@@ -80,7 +80,28 @@ function subscribe(listener: () => void) {
   };
 }
 
+/**
+ * La schermata a cui porta il pulsante «indietro» in alto a sinistra di ogni schermata (lo
+ * stesso che fa il tasto indietro di Android, native/android.ts); null sui mazzi, che sono la
+ * home. Non è la cronologia: dopo il login con Authentik la cronologia passa da pagine che
+ * non sono dell'app.
+ */
+export function parentRoute(route: Route): Route | null {
+  switch (route.name) {
+    case 'decks':
+      return null;
+    case 'add':
+      return route.deckId ? { name: 'study', deckId: route.deckId } : { name: 'decks' };
+    default:
+      return { name: 'decks' };
+  }
+}
+
 const getHash = () => window.location.hash;
+
+export function currentRoute(): Route {
+  return parseRoute(getHash());
+}
 
 export function useRoute(): Route {
   return parseRoute(useSyncExternalStore(subscribe, getHash));

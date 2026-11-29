@@ -21,6 +21,7 @@ import type { DeckNode, NoteSearchItem } from '../api/types';
 import { ActivityList } from '../agents/ActivityList';
 import { formatRelative, plural } from '../app/format';
 import { navigate } from '../app/route';
+import { useBackHandler } from '../app/back';
 import { isReservedTag } from '../notes/tags';
 import { plainTitle, searchTerm } from '../app/text';
 import { useToast } from '../app/toasts';
@@ -280,6 +281,20 @@ export function LibraryScreen() {
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [wide, selected.size, active, select]);
+
+  // Indietro di Android: come Esc, prima la selezione e poi (da lg, dove non è un foglio) il
+  // dettaglio, che con modifiche non salvate chiede conferma; solo dopo si torna ai mazzi.
+  useBackHandler(() => {
+    if (selected.size > 0) {
+      setSelected(new Set());
+      return true;
+    }
+    if (wide && active !== null) {
+      select(null);
+      return true;
+    }
+    return false;
+  });
 
   const detail = activeItem ? (
     <NoteInspector

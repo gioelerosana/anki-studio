@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FileProvider di Capacitor: serve solo alle foto scattate da un <input type="file"> della PWA
+     (BridgeWebChromeClient le crea in getExternalFilesDir(Pictures)). Nient'altro è condivisibile. -->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <external-files-path name="captures" path="Pictures/" />
+</paths>

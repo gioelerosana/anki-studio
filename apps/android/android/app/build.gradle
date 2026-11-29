@@ -1,0 +1,90 @@
+apply plugin: 'com.android.application'
+
+// Versione e firma arrivano dall'ambiente, così la build è la stessa in CI e in locale:
+// - ANKI_ANDROID_VERSION_NAME / ANKI_ANDROID_VERSION_CODE: da scripts/version.mjs (tag vAA.V.M
+//   per le release, numero della run per le build di prova);
+// - ANKI_ANDROID_KEYSTORE (+ _PASSWORD, ANKI_ANDROID_KEY_ALIAS, ANKI_ANDROID_KEY_PASSWORD): la
+//   chiave di firma delle release, che non sta mai nel repository. Senza, la release esce non
+//   firmata (e la CI si ferma prima, vedi .github/workflows/android.yml).
+def env = { String name -> System.getenv(name) ?: null }
+def releaseKeystore = env('ANKI_ANDROID_KEYSTORE')
+
+android {
+    namespace = "org.joel.anki_studio"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "org.joel.anki_studio"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode((env('ANKI_ANDROID_VERSION_CODE') ?: '1') as Integer)
+        versionName env('ANKI_ANDROID_VERSION_NAME') ?: '0.0.0-dev'
+        manifestPlaceholders = [appLabel: 'Anki Studio']
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        // Chiave di debug nel repository, con le password standard di Android ("android"): non è
+        // un segreto, serve solo a firmare sempre allo stesso modo le build di prova della CI,
+        // così una nuova si installa sopra la precedente senza disinstallare.
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+        if (releaseKeystore) {
+            release {
+                storeFile file(releaseKeystore)
+                storePassword env('ANKI_ANDROID_KEYSTORE_PASSWORD')
+                keyAlias env('ANKI_ANDROID_KEY_ALIAS')
+                keyPassword env('ANKI_ANDROID_KEY_PASSWORD') ?: env('ANKI_ANDROID_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            // si installa accanto all'app vera, con un altro nome
+            applicationIdSuffix '.debug'
+            manifestPlaceholders = [appLabel: 'Anki Studio Dev']
+            signingConfig signingConfigs.debug
+        }
+        release {
+            // niente R8: l'app è una WebView e i plugin di Capacitor si trovano per riflessione
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (releaseKeystore) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+    dependenciesInfo {
+        // il blocco cifrato con le dipendenze serve solo al Play Store: l'APK si scarica da GitHub
+        includeInApk = false
+        includeInBundle = false
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    // WebViewFeature e WebSettingsCompat in MainActivity (la stessa versione di Capacitor)
+    implementation "androidx.webkit:webkit:$androidxWebkitVersion"
+    // Credential Manager collega WebAuthn della WebView al gestore di passkey del dispositivo.
+    implementation "androidx.credentials:credentials:1.6.0"
+    implementation "androidx.credentials:credentials-play-services-auth:1.6.0"
+    implementation project(':capacitor-android')
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'

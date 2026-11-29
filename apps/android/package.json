@@ -1,0 +1,23 @@
+{
+  "name": "@anki-studio/android",
+  "version": "26.0.1",
+  "private": true,
+  "scripts": {
+    "prepare-www": "node scripts/prepare-www.mjs",
+    "sync": "node scripts/prepare-www.mjs && cap sync android",
+    "test": "node --test scripts/version.test.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@capacitor-community/keep-awake": "8.0.1",
+    "@capacitor-community/text-to-speech": "8.0.2",
+    "@capacitor/android": "8.6.3",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/splash-screen": "8.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.7.3"
+  }
+}

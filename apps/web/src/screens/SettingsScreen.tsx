@@ -24,6 +24,7 @@ import { flattenDecks } from '../api/decks';
 import type { DeckNode, TodayStats } from '../api/types';
 import { useAuth } from '../app/auth';
 import { desktop } from '../app/desktop';
+import { androidAppVersion } from '../app/native';
 import { formatDuration, formatRelative } from '../app/format';
 import { navigate, type SettingsSection } from '../app/route';
 import { AgentsSection } from '../agents/AgentsSection';
@@ -233,7 +234,11 @@ export function SettingsScreen({ section = 'decks', deckId }: { section?: Settin
                   <div className="min-w-0">
                     <div className="text-sm font-medium">Anki Studio</div>
                     <div className="font-mono text-2xs text-muted-foreground">
-                      {desktop ? `Desktop ${desktop.version}` : __APP_VERSION__}
+                      {desktop
+                        ? `Desktop ${desktop.version}`
+                        : androidAppVersion
+                          ? `${__APP_VERSION__} · app Android ${androidAppVersion}`
+                          : __APP_VERSION__}
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">
                       Un’interfaccia minimale per studiare con Anki da iPad e telefono. Scheduling, carte e sync sono quelli di Anki.
