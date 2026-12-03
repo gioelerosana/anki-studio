@@ -9,6 +9,10 @@
  * pollici. Tastiera (Magic Keyboard): Spazio/Invio, 1–4, Z annulla, R audio,
  * E modifica, A aggiungi, @ sospendi, Ctrl+1–7 flag, Esc torna ai mazzi.
  *
+ * Modalità lettura (F): schermo intero, carta grande su un foglio centrale e pulsanti
+ * grandi, per studiare da lontano (study/ReadingMode.tsx). + e − cambiano la grandezza
+ * del testo, Esc o F tornano alla vista normale.
+ *
  * Telecomando: la stessa sessione si comanda dal telefono (RemoteScreen). I tasti del
  * telefono arrivano qui e passano dalle stesse funzioni della tastiera.
  */
@@ -17,6 +21,8 @@ import {
   ChevronLeft,
   CircleCheck,
   Flag,
+  Maximize2,
+  Minimize2,
   MoreHorizontal,
   Pause,
   Pencil,
@@ -35,11 +41,13 @@ import { formatDuration, plural } from '../app/format';
 import { navigate } from '../app/route';
 import { useToast } from '../app/toasts';
 import { QueueCounts } from '../components/QueueCounts';
+import { desktop } from '../app/desktop';
 import { EditNoteModal } from '../notes/EditNoteModal';
 import { useRemoteStudy, type RemoteStudyState } from '../remote/RemoteScreenProvider';
 import { useSettings } from '../settings';
 import { CardView } from '../study/CardView';
 import { FlagModal } from '../study/FlagModal';
+import { ReadingAnswerBar, ReadingTopBar, TextSizeControl, changeReadingScale, useReadingMode } from '../study/ReadingMode';
 import { playAv, primeAudio, stopAv, useAudioUnlocked } from '../study/audio';
 import { flagColor, flagLabel } from '../study/flags';
 import { useCardTimer } from '../study/useCardTimer';
@@ -57,7 +65,8 @@ const cleanLabel = (label: string | undefined) => (label ?? '').replace(/[⁨⁩
 
 export function StudyScreen({ deckId }: { deckId: number }) {
   const toast = useToast();
-  const { darkMode } = useSettings();
+  const { settings, darkMode } = useSettings();
+  const { reading, toggleReading, setReading } = useReadingMode();
   const { status: syncStatus, runSync, dataVersion } = useSync();
   const [state, setState] = useState<StudyState | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -214,8 +223,8 @@ export function StudyScreen({ deckId }: { deckId: number }) {
   );
 
   // Tastiera: si legge lo stato più recente da una ref, il listener è uno solo.
-  const keys = useRef({ revealed, card, done, reveal, answer, undo, replay, cardAction, setFlag });
-  keys.current = { revealed, card, done, reveal, answer, undo, replay, cardAction, setFlag };
+  const keys = useRef({ revealed, card, done, reveal, answer, undo, replay, cardAction, setFlag, reading, toggleReading, setReading });
+  keys.current = { revealed, card, done, reveal, answer, undo, replay, cardAction, setFlag, reading, toggleReading, setReading };
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target;
@@ -228,13 +237,27 @@ export function StudyScreen({ deckId }: { deckId: number }) {
         return;
       }
       if (e.altKey || e.ctrlKey) return;
+      // F11 solo nell'app desktop: nel browser resta lo schermo intero del browser.
+      if (((e.key === 'f' || e.key === 'F') && !e.metaKey) || (e.key === 'F11' && desktop)) {
+        e.preventDefault();
+        if (!e.repeat) k.toggleReading();
+        return;
+      }
+      if (k.reading && !e.metaKey && (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '_')) {
+        e.preventDefault();
+        changeReadingScale(e.key === '+' || e.key === '=' ? 1 : -1);
+        return;
+      }
       if ((e.key === 'z' || e.key === 'Z') && !e.shiftKey) {
         e.preventDefault();
         void k.undo();
         return;
       }
       if (e.metaKey) return;
-      if (e.key === 'Escape') return navigate({ name: 'decks' });
+      if (e.key === 'Escape') {
+        if (k.reading) return k.setReading(false);
+        return navigate({ name: 'decks' });
+      }
       if (!k.card) return;
       if (e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
@@ -306,47 +329,104 @@ export function StudyScreen({ deckId }: { deckId: number }) {
       ]
     : [];
 
-  return (
-    <div className="flex h-full flex-col">
-      <AppHeaderBar
-        title={deckName}
-        leftContent={
-          <Button variant="ghost" size="sm" icon={<ChevronLeft />} onClick={() => navigate({ name: 'decks' })} className="-ml-1.5 pl-1">
-            Mazzi
-          </Button>
-        }
-        rightContent={
-          <>
-            {state && !state.done ? <QueueCounts counts={state.counts} current={card?.queue} className="mr-2 max-sm:hidden" /> : null}
-            {remotes > 0 ? (
-              <span role="img" aria-label="Telecomando collegato" title="Telecomando collegato" className="mx-1 text-muted-foreground">
-                <Smartphone className="size-4" />
-              </span>
-            ) : null}
-            {card && card.flag > 0 ? (
-              <span
-                role="img"
-                aria-label={`Flag ${flagLabel(card.flag).toLowerCase()}`}
-                className="mx-1 size-2.5 rounded-full"
-                style={{ backgroundColor: flagColor(card.flag) }}
-              />
-            ) : null}
-            <IconButton label="Annulla (Z)" onClick={() => void undo()} disabled={busy || (!card && !answeredInSession)}>
-              <Undo2 />
-            </IconButton>
-            {card ? (
-              <Menu
-                items={menuItems}
-                trigger={
-                  <IconButton label="Azioni sulla carta">
-                    <MoreHorizontal />
-                  </IconButton>
-                }
-              />
-            ) : null}
-          </>
-        }
+  const undoDisabled = busy || (!card && !answeredInSession);
+  const remoteBadge =
+    remotes > 0 ? (
+      <span role="img" aria-label="Telecomando collegato" title="Telecomando collegato" className="mx-1 text-muted-foreground">
+        <Smartphone className="size-4" />
+      </span>
+    ) : null;
+  const flagDot =
+    card && card.flag > 0 ? (
+      <span
+        role="img"
+        aria-label={`Flag ${flagLabel(card.flag).toLowerCase()}`}
+        className="mx-1 size-2.5 rounded-full"
+        style={{ backgroundColor: flagColor(card.flag) }}
       />
+    ) : null;
+  const cardMenu = card ? (
+    <Menu
+      items={menuItems}
+      trigger={
+        <IconButton label="Azioni sulla carta">
+          <MoreHorizontal />
+        </IconButton>
+      }
+    />
+  ) : null;
+  const audioPrompt =
+    card && hasAudio && !audioUnlocked ? (
+      // Mazzo aperto dal telecomando senza un clic su questa pagina: il browser tace.
+      // Qualunque clic sblocca (study/audio.ts); il pulsante dice dove farlo.
+      <div className="sticky top-0 z-10 flex justify-center p-2">
+        <Button variant="outline" size="sm" icon={<VolumeOff />} onClick={primeAudio} className="bg-background shadow-control">
+          Clicca per attivare l’audio
+        </Button>
+      </div>
+    ) : null;
+  const cardView = card ? (
+    <CardView
+      // key: ogni carta e ogni lato entrano con il fade, e lo Shadow DOM riparte pulito.
+      key={`${card.card_id}-${revealed ? 'a' : 'q'}`}
+      html={revealed ? card.answer_html : card.question_html}
+      css={card.css}
+      cardClass={card.card_class}
+      dark={darkMode}
+      onTap={revealed ? undefined : reveal}
+      onPlay={onPlay}
+      readingScale={reading ? settings.readingScale : undefined}
+      className={cn('flex flex-1 animate-fade-in flex-col', !revealed && 'cursor-pointer')}
+    />
+  ) : null;
+  // Gutter orizzontale della modalità lettura: il foglio e i pulsanti stanno sulla stessa colonna.
+  const readingColumn = 'mx-auto w-full max-w-[112rem] px-[max(1rem,5vw)]';
+
+  return (
+    <div className="flex h-full flex-col bg-background">
+      {reading ? (
+        <ReadingTopBar
+          title={deckName}
+          center={state && !state.done ? <QueueCounts counts={state.counts} current={card?.queue} className="gap-4 text-sm" /> : null}
+          actions={
+            <>
+              {remoteBadge}
+              {flagDot}
+              <TextSizeControl scale={settings.readingScale} className="mr-1 md:hidden" />
+              <IconButton label="Annulla (Z)" onClick={() => void undo()} disabled={undoDisabled}>
+                <Undo2 />
+              </IconButton>
+              {cardMenu}
+              <IconButton label="Esci dalla modalità lettura (Esc)" onClick={() => setReading(false)}>
+                <Minimize2 />
+              </IconButton>
+            </>
+          }
+        />
+      ) : (
+        <AppHeaderBar
+          title={deckName}
+          leftContent={
+            <Button variant="ghost" size="sm" icon={<ChevronLeft />} onClick={() => navigate({ name: 'decks' })} className="-ml-1.5 pl-1">
+              Mazzi
+            </Button>
+          }
+          rightContent={
+            <>
+              {state && !state.done ? <QueueCounts counts={state.counts} current={card?.queue} className="mr-2 max-sm:hidden" /> : null}
+              {remoteBadge}
+              {flagDot}
+              <IconButton label="Modalità lettura (F)" onClick={toggleReading}>
+                <Maximize2 />
+              </IconButton>
+              <IconButton label="Annulla (Z)" onClick={() => void undo()} disabled={undoDisabled}>
+                <Undo2 />
+              </IconButton>
+              {cardMenu}
+            </>
+          }
+        />
+      )}
 
       {loadError ? (
         <main className="flex flex-1 flex-col items-center justify-center gap-4 p-6">
@@ -363,29 +443,39 @@ export function StudyScreen({ deckId }: { deckId: number }) {
         </main>
       ) : state.done || !card ? (
         <DoneView deckName={deckName} answered={answeredInSession} onUndo={() => void undo()} />
+      ) : reading ? (
+        <>
+          <div className="relative flex min-h-0 flex-1">
+            <div className={cn(readingColumn, 'flex min-h-0 flex-1')}>
+              <div
+                ref={scrollRef}
+                className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain rounded-2xl border bg-card"
+              >
+                {audioPrompt}
+                {cardView}
+              </div>
+            </div>
+            {/* Nel margine destro, a metà altezza; sugli schermi stretti sta nella barra in alto. */}
+            <TextSizeControl
+              vertical
+              scale={settings.readingScale}
+              className="absolute right-[max(0.25rem,1.25vw)] top-1/2 -translate-y-1/2 max-md:hidden"
+            />
+          </div>
+          <ReadingAnswerBar
+            revealed={revealed}
+            labels={card.button_labels.map(cleanLabel)}
+            busy={busy}
+            onReveal={reveal}
+            onAnswer={(r) => void answer(r)}
+            className={readingColumn}
+          />
+        </>
       ) : (
         <>
           <div ref={scrollRef} className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
-            {/* key: ogni carta e ogni lato entrano con il fade, e lo Shadow DOM riparte pulito. */}
-            {hasAudio && !audioUnlocked ? (
-              // Mazzo aperto dal telecomando senza un clic su questa pagina: il browser tace.
-              // Qualunque clic sblocca (study/audio.ts); il pulsante dice dove farlo.
-              <div className="sticky top-0 z-10 flex justify-center p-2">
-                <Button variant="outline" size="sm" icon={<VolumeOff />} onClick={primeAudio} className="bg-background shadow-control">
-                  Clicca per attivare l’audio
-                </Button>
-              </div>
-            ) : null}
-            <CardView
-              key={`${card.card_id}-${revealed ? 'a' : 'q'}`}
-              html={revealed ? card.answer_html : card.question_html}
-              css={card.css}
-              cardClass={card.card_class}
-              dark={darkMode}
-              onTap={revealed ? undefined : reveal}
-              onPlay={onPlay}
-              className={cn('flex flex-1 animate-fade-in flex-col', !revealed && 'cursor-pointer')}
-            />
+            {audioPrompt}
+            {cardView}
             <QueueCounts
               counts={state.counts}
               current={card.queue}

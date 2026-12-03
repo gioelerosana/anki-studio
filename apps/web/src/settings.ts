@@ -12,7 +12,15 @@ export interface Settings {
   /** Ultimi tipo di nota e mazzo usati in «Aggiungi carta» (0 = nessuno). */
   lastNotetypeId: number;
   lastDeckId: number;
+  /** Grandezza del testo nella modalità lettura dello studio (1 = come la vista normale). */
+  readingScale: number;
 }
+
+export const READING_SCALE_MIN = 1;
+export const READING_SCALE_MAX = 3;
+export const READING_SCALE_DEFAULT = 1.75;
+const clampReadingScale = (value: number) =>
+  Math.round(Math.min(READING_SCALE_MAX, Math.max(READING_SCALE_MIN, value)) * 100) / 100;
 
 const KEY = 'anki-studio.settings';
 const DARK_QUERY = '(prefers-color-scheme: dark)';
@@ -23,6 +31,7 @@ const defaults = (): Settings => ({
   reduceMotion: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
   lastNotetypeId: 0,
   lastDeckId: 0,
+  readingScale: READING_SCALE_DEFAULT,
 });
 
 function read(): Settings {
@@ -34,6 +43,10 @@ function read(): Settings {
       reduceMotion: typeof raw.reduceMotion === 'boolean' ? raw.reduceMotion : base.reduceMotion,
       lastNotetypeId: typeof raw.lastNotetypeId === 'number' ? raw.lastNotetypeId : base.lastNotetypeId,
       lastDeckId: typeof raw.lastDeckId === 'number' ? raw.lastDeckId : base.lastDeckId,
+      readingScale:
+        typeof raw.readingScale === 'number' && Number.isFinite(raw.readingScale)
+          ? clampReadingScale(raw.readingScale)
+          : base.readingScale,
     };
   } catch {
     return base;
@@ -71,6 +84,7 @@ export function getSettings(): Settings {
 
 export function updateSettings(patch: Partial<Settings>): void {
   current = { ...current, ...patch };
+  current.readingScale = clampReadingScale(current.readingScale);
   try {
     localStorage.setItem(KEY, JSON.stringify(current));
   } catch {

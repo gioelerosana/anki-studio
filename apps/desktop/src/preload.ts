@@ -1,7 +1,7 @@
 /*
  * Ponte minimo verso la PWA: le dice che gira nell'app desktop (niente «Esci» da
  * Authentik, dove stanno i dati, quale build è installata) e dà i comandi della finestra
- * alla barra del titolo che disegna lei, più lo zoom per le impostazioni. Nessuna API di Node.
+ * alla barra del titolo che disegna lei, lo schermo intero della modalità lettura e lo zoom. Nessuna API di Node.
  */
 import { contextBridge, ipcRenderer } from 'electron';
 
@@ -25,6 +25,15 @@ contextBridge.exposeInMainWorld(
       ipcRenderer.on('window:maximizedChanged', handler);
       return () => {
         ipcRenderer.removeListener('window:maximizedChanged', handler);
+      };
+    },
+    setFullScreen: (value: boolean) => ipcRenderer.send('window:setFullScreen', value),
+    isFullScreen: () => ipcRenderer.invoke('window:isFullScreen') as Promise<boolean>,
+    onFullScreenChange: (callback: (fullScreen: boolean) => void) => {
+      const handler = (_: Electron.IpcRendererEvent, fullScreen: boolean) => callback(fullScreen);
+      ipcRenderer.on('window:fullScreenChanged', handler);
+      return () => {
+        ipcRenderer.removeListener('window:fullScreenChanged', handler);
       };
     },
     getZoom: () => ipcRenderer.invoke('zoom:get') as Promise<number>,

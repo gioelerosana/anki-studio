@@ -14,6 +14,7 @@ import {
   KbdGroup,
   Modal,
   SegmentedControl,
+  Select,
   Spinner,
   Switch,
   cn,
@@ -32,7 +33,7 @@ import { RemoteBridgeSection } from '../remote/RemoteBridgeSection';
 import { Group, Row } from '../components/SettingsParts';
 import { ZoomSetting } from '../components/ZoomSetting';
 import { DeckOptionsPanel } from '../decks/DeckOptionsPanel';
-import { useSettings, type ThemePreference } from '../settings';
+import { READING_SCALE_MAX, READING_SCALE_MIN, useSettings, type ThemePreference } from '../settings';
 import { useSync } from '../sync/SyncProvider';
 
 const THEME_ITEMS: { id: ThemePreference; label: string }[] = [
@@ -40,6 +41,12 @@ const THEME_ITEMS: { id: ThemePreference; label: string }[] = [
   { id: 'light', label: 'Chiaro' },
   { id: 'dark', label: 'Scuro' },
 ];
+
+// Gradini della grandezza del testo nella modalità lettura (gli stessi di + e −).
+const READING_SCALES = Array.from(
+  { length: Math.round((READING_SCALE_MAX - READING_SCALE_MIN) / 0.25) + 1 },
+  (_, i) => READING_SCALE_MIN + i * 0.25,
+);
 
 const SHORTCUTS: { keys: string[]; action: string }[] = [
   { keys: ['Spazio'], action: 'Mostra risposta, poi «Bene»' },
@@ -50,12 +57,15 @@ const SHORTCUTS: { keys: string[]; action: string }[] = [
   { keys: ['A'], action: 'Aggiungi carta' },
   { keys: ['@'], action: 'Sospendi' },
   { keys: ['Ctrl', '1–7'], action: 'Flag' },
-  { keys: ['Esc'], action: 'Torna ai mazzi' },
+  { keys: ['F'], action: 'Modalità lettura (schermo intero, testo grande)' },
+  { keys: ['+', '−'], action: 'Grandezza del testo (in modalità lettura)' },
+  { keys: ['Esc'], action: 'Esci dalla modalità lettura, poi torna ai mazzi' },
   { keys: ['⌘', 'Invio'], action: 'Aggiungi (in «Aggiungi carta»)' },
 ];
 
 // Nel browser lo zoom è quello di sistema; nell'app desktop lo gestisce Electron (ZoomSetting).
 const DESKTOP_SHORTCUTS: { keys: string[]; action: string }[] = [
+  { keys: ['F11'], action: 'Modalità lettura' },
   { keys: ['Ctrl', '+'], action: 'Aumenta lo zoom' },
   { keys: ['Ctrl', '−'], action: 'Riduci lo zoom' },
   { keys: ['Ctrl', '0'], action: 'Zoom al 100%' },
@@ -161,6 +171,15 @@ export function SettingsScreen({ section = 'decks', deckId }: { section?: Settin
                 </Row>
                 <Row label="Riduci animazioni" hint="Niente dissolvenze tra una carta e l’altra.">
                   <Switch checked={settings.reduceMotion} onCheckedChange={(reduceMotion) => update({ reduceMotion })} aria-label="Riduci animazioni" />
+                </Row>
+                <Row label="Testo in modalità lettura" hint="Quanto ingrandire le carte nello studio a schermo intero (tasto F). Anche con + e − mentre studi.">
+                  <Select
+                    aria-label="Testo in modalità lettura"
+                    value={String(settings.readingScale)}
+                    onChange={(e) => update({ readingScale: Number(e.target.value) })}
+                    className="w-28"
+                    options={READING_SCALES.map((scale) => ({ value: String(scale), label: `${Math.round(scale * 100)}%` }))}
+                  />
                 </Row>
                 {desktop ? <ZoomSetting desktop={desktop} /> : null}
               </Group>

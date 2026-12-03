@@ -167,6 +167,9 @@ async function start(): Promise<void> {
   });
   ipcMain.on('window:close', (event) => sender(event)?.close());
   ipcMain.handle('window:isMaximized', (event) => sender(event)?.isMaximized() ?? false);
+  // Schermo intero vero (senza barre del sistema) per la modalità lettura dello studio
+  ipcMain.on('window:setFullScreen', (event, value: unknown) => sender(event)?.setFullScreen(value === true));
+  ipcMain.handle('window:isFullScreen', (event) => sender(event)?.isFullScreen() ?? false);
   ipcMain.handle('zoom:get', () => preferences.zoomFactor);
   ipcMain.handle('zoom:set', (_, value: unknown) => setZoom(value));
 
@@ -335,6 +338,9 @@ function createWindow(): void {
   });
   window.on('maximize', () => window?.webContents.send('window:maximizedChanged', true));
   window.on('unmaximize', () => window?.webContents.send('window:maximizedChanged', false));
+  // Anche quando lo schermo intero lo cambia il window manager (es. scorciatoia di GNOME)
+  window.on('enter-full-screen', () => window?.webContents.send('window:fullScreenChanged', true));
+  window.on('leave-full-screen', () => window?.webContents.send('window:fullScreenChanged', false));
 
   // I link delle carte e di AnkiWeb si aprono nel browser di sistema, mai qui dentro:
   // una pagina esterna in questa finestra non deve stare accanto alla chiave.

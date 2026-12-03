@@ -232,6 +232,18 @@ a { color: var(--primary); }
 .anki-play:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 `;
 
+/*
+ * Modalità lettura (StudyScreen): la carta riempie il foglio e sta al centro in verticale, così una
+ * carta corta non resta appiccicata in alto su uno schermo grande. L'ingrandimento è uno `zoom` sul
+ * riquadro (CardView), non un font-size: i tipi di nota fissano le loro misure in px e devono
+ * crescere tutte insieme. Lo zoom moltiplica anche i `vh`, quindi il tetto delle immagini si divide.
+ */
+export const READING_CARD_CSS = `
+.anki-body { display: flex; flex-direction: column; justify-content: center; padding-top: 32px; padding-bottom: 32px; }
+#qa { width: 100%; }
+img { max-height: calc(60vh / var(--reading-scale, 1)); }
+`;
+
 /** In scuro, se il tipo di nota non pensa alla modalità notte, sfondo e testo li dà l'app. */
 export const NIGHT_FALLBACK_CSS = `
 .anki-body.nightMode { background-color: var(--card) !important; color: var(--card-foreground) !important; }
