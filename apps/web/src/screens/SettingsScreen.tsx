@@ -33,7 +33,7 @@ import { RemoteBridgeSection } from '../remote/RemoteBridgeSection';
 import { Group, Row } from '../components/SettingsParts';
 import { ZoomSetting } from '../components/ZoomSetting';
 import { DeckOptionsPanel } from '../decks/DeckOptionsPanel';
-import { READING_SCALE_MAX, READING_SCALE_MIN, useSettings, type ThemePreference } from '../settings';
+import { CARD_TARGET_DEFAULT, READING_SCALE_MAX, READING_SCALE_MIN, useSettings, type ThemePreference } from '../settings';
 import { useSync } from '../sync/SyncProvider';
 
 const THEME_ITEMS: { id: ThemePreference; label: string }[] = [
@@ -47,6 +47,9 @@ const READING_SCALES = Array.from(
   { length: Math.round((READING_SCALE_MAX - READING_SCALE_MIN) / 0.25) + 1 },
   (_, i) => READING_SCALE_MIN + i * 0.25,
 );
+
+// Tempo obiettivo per carta: 20 s è il riferimento di default, 0 toglie la linea.
+const CARD_TARGETS = [0, 10, 15, 20, 30, 45, 60, 90, 120];
 
 const SHORTCUTS: { keys: string[]; action: string }[] = [
   { keys: ['Spazio'], action: 'Mostra risposta, poi «Bene»' },
@@ -182,6 +185,28 @@ export function SettingsScreen({ section = 'decks', deckId }: { section?: Settin
                   />
                 </Row>
                 {desktop ? <ZoomSetting desktop={desktop} /> : null}
+              </Group>
+            ) : null}
+
+            {section === 'appearance' ? (
+              <Group title="Studio">
+                <Row
+                  label="Tempo per carta"
+                  hint="Obiettivo del cronometro nello studio: la linea sotto la barra si riempie fino a qui e poi cambia colore."
+                >
+                  <Select
+                    aria-label="Tempo per carta"
+                    value={String(settings.cardTargetSeconds)}
+                    onChange={(e) => update({ cardTargetSeconds: Number(e.target.value) })}
+                    className="w-40"
+                    options={[...new Set([...CARD_TARGETS, settings.cardTargetSeconds])]
+                      .sort((a, b) => a - b)
+                      .map((sec) => ({
+                        value: String(sec),
+                        label: sec === 0 ? 'Nessuno' : `${sec} s${sec === CARD_TARGET_DEFAULT ? ' (consigliato)' : ''}`,
+                      }))}
+                  />
+                </Row>
               </Group>
             ) : null}
 
