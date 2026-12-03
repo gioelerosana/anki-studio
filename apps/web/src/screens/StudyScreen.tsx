@@ -389,7 +389,7 @@ export function StudyScreen({ deckId }: { deckId: number }) {
       <StudyTimer
         cardElapsed={elapsed}
         cardKey={presentation}
-        frozen={revealed}
+        hidden={revealed}
         targetSeconds={settings.cardTargetSeconds}
       />
     ) : null;
