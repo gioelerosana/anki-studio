@@ -16,7 +16,9 @@ from .collection import CollectionBusy, CollectionManager
 from .config import Settings, get_settings
 from .journal import Journal
 from .logging_setup import register_secret, setup_logging
+from .devices import DeviceStore, PairingStore
 from .routers import auth, browse, decks, hub, media, notes, study, sync, tokens as tokens_router
+from .routers import devices as devices_router
 from .mcp_auth import protected_resource_metadata
 from .mcp_server import build_mcp
 from .oidc import OIDCClient
@@ -196,6 +198,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.login_limiter = RateLimiter(
         settings.anki_login_max_failures, settings.anki_login_window_s
     )
+    # collegamento delle Smart TV con un codice (app/devices.py): nuove richieste per IP, controlli
+    # della TV (per IP e in tutto: una TV ne fa uno ogni 2 s) e codici sbagliati dal telefono
+    app.state.pair_create_limiter = RateLimiter(10, 600)
+    app.state.pair_poll_limiter = RateLimiter(120, 60)
+    app.state.pair_poll_global_limiter = RateLimiter(600, 60)
+    app.state.pair_code_limiter = RateLimiter(10, 600)
+    app.state.pairing = PairingStore()
+    app.state.devices = DeviceStore(settings.devices_path)
     app.state.signer = Signer(session_key(settings))
     app.state.oidc = OIDCClient(settings) if settings.oidc_enabled else None
     app.state.remote = RemoteHub()
@@ -314,6 +324,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # login, callback e logout gestiscono da sé l'accesso; il WebSocket del telecomando
     # anche (require_auth vuole una Request HTTP): app/security.websocket_session
     app.include_router(auth.router, prefix="/api")
+    # il collegamento delle TV: le rotte della TV sono anonime, quelle del telefono e dei
+    # dispositivi hanno `require_auth` e `require_owner_session` una per una (routers/devices.py)
+    app.include_router(devices_router.pair_router, prefix="/api")
+    app.include_router(devices_router.router, prefix="/api")
     app.include_router(remote_router, prefix="/api")
     if settings.desktop_mode:
         # l'accesso lo controlla la rotta (require_desktop, che passa anche da require_auth)

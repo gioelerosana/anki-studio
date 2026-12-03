@@ -12,18 +12,27 @@
  * Se il server non risponde (offline, Wi-Fi senza Internet) l'app si apre lo stesso:
  * la shell è in cache e le schermate mostrano il loro errore. Un 401 più tardi, da
  * qualunque chiamata, fa ripartire il login.
+ *
+ * Sulle Smart TV (app/tv.ts) niente redirect automatico: la schermata con il QR e il codice
+ * da approvare dal telefono (TvLoginScreen), con sotto il login con Authentik a richiesta.
+ * Un 401 più tardi (per esempio la TV scollegata dalle Impostazioni) riporta lì, ma solo
+ * dopo aver chiesto a /api/auth/me se la sessione è davvero finita.
  */
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError, onUnauthorized } from '../api/client';
 import type { AuthUser } from '../api/types';
 import { LoginScreen } from '../screens/LoginScreen';
+import { TvLoginScreen } from '../screens/TvLoginScreen';
+import { tvMode } from './tv';
 
 type AuthState =
   | { status: 'checking' }
   /** `user` null: server non raggiungibile, si prova lo stesso. */
   | { status: 'in'; user: AuthUser | null }
   | { status: 'redirecting' }
-  | { status: 'out'; error: string };
+  | { status: 'out'; error: string }
+  /** Smart TV senza sessione: QR e codice da approvare dal telefono. */
+  | { status: 'tv'; error: string | null };
 
 const ERRORS: Record<string, string> = {
   denied: 'Authentik non ha concesso l’accesso.',
@@ -43,6 +52,14 @@ const REDIRECT_GUARD_MS = 60_000;
 function loginUrl(): string {
   const { pathname, search, hash } = window.location;
   return `/api/auth/login?${new URLSearchParams({ next: pathname + search + hash })}`;
+}
+
+function clearRedirectGuard(): void {
+  try {
+    sessionStorage.removeItem(LAST_REDIRECT_KEY);
+  } catch {
+    // niente da fare
+  }
 }
 
 export function startLogin(): void {
@@ -89,7 +106,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ status: 'checking' });
 
   const loginOrExplain = useCallback((error: string | null) => {
-    if (error) setState({ status: 'out', error });
+    if (tvMode) setState({ status: 'tv', error });
+    else if (error) setState({ status: 'out', error });
     else if (recentlyRedirected()) setState({ status: 'out', error: 'Accesso non completato. Riprova.' });
     else {
       setState({ status: 'redirecting' });
@@ -104,11 +122,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       .me()
       .then((user) => {
         if (cancelled) return;
-        try {
-          sessionStorage.removeItem(LAST_REDIRECT_KEY);
-        } catch {
-          // niente da fare
-        }
+        clearRedirectGuard();
         setState({ status: 'in', user });
       })
       .catch((err: unknown) => {
@@ -122,26 +136,66 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }, [loginOrExplain]);
 
   // Sessione scaduta mentre l'app è aperta: si rifà il login e si torna qui.
+  const verifying = useRef(false);
+  const statusRef = useRef(state.status);
+  statusRef.current = state.status;
   useEffect(
     () =>
-      onUnauthorized(() =>
+      onUnauthorized(() => {
+        if (tvMode) {
+          // sulla TV si resta nell'app finché /api/auth/me non conferma che la sessione non
+          // c'è più: tornare al QR per un 401 di altro tipo la farebbe uscire senza motivo.
+          // Il 401 di questa stessa verifica richiama il listener: `verifying` lo ferma.
+          if (verifying.current || statusRef.current !== 'in') return;
+          verifying.current = true;
+          api
+            .me()
+            .catch((err: unknown) => {
+              if (err instanceof ApiError && err.status === 401) {
+                setState((s) => (s.status === 'in' ? { status: 'tv', error: null } : s));
+              }
+            })
+            .finally(() => {
+              verifying.current = false;
+            });
+          return;
+        }
         setState((s) => {
           if (s.status !== 'in') return s;
           queueMicrotask(() => loginOrExplain(null));
           return { status: 'checking' };
-        }),
-      ),
+        });
+      }),
     [loginOrExplain],
   );
 
   const logout = useCallback(async () => {
     const res = await api.logout().catch(() => null);
-    // Anche la sessione di Authentik, altrimenti il prossimo avvio rientrerebbe da solo.
-    window.location.assign(res?.logout_url ?? '/');
+    // Anche la sessione di Authentik, altrimenti il prossimo avvio rientrerebbe da solo. Una TV
+    // collegata con un codice non ne ha una sua (logout_url null): torna alla schermata del QR,
+    // sullo stesso percorso (`/tv` compreso).
+    window.location.assign(res?.logout_url ?? (tvMode ? window.location.pathname : '/'));
+  }, []);
+
+  const tvSignedIn = useCallback((user: AuthUser) => {
+    clearRedirectGuard();
+    setState({ status: 'in', user });
   }, []);
 
   if (state.status === 'in') {
     return <AuthContext.Provider value={{ user: state.user, logout }}>{children}</AuthContext.Provider>;
+  }
+  if (state.status === 'tv') {
+    return (
+      <TvLoginScreen
+        error={state.error}
+        onSignedIn={tvSignedIn}
+        onAuthentik={() => {
+          setState({ status: 'redirecting' });
+          startLogin();
+        }}
+      />
+    );
   }
   return (
     <LoginScreen

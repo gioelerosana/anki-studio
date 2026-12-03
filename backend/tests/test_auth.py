@@ -119,7 +119,7 @@ def test_login_flow(app_client: TestClient, provider: FakeProvider):
     assert "HttpOnly" in session and "Secure" in session and "samesite=lax" in session.lower()
     assert "Path=/" in session
 
-    assert app_client.get("/api/auth/me").json() == {"name": "Joe", "username": "joe"}
+    assert app_client.get("/api/auth/me").json() == {"name": "Joe", "username": "joe", "device": False}
     assert app_client.get("/api/decks").status_code == 200
     # le immagini delle carte passano con lo stesso cookie
     assert app_client.get("/api/media/pic.png").content == b"\x89PNG fake"
