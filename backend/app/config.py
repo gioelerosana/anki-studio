@@ -35,6 +35,12 @@ class Settings(BaseSettings):
     # Durata della sessione della PWA. Scaduta, la PWA rifà da sola il login su Authentik
     # (se la sessione di Authentik è ancora valida, senza chiedere niente).
     anki_session_days: float = 30
+    # Smart TV collegate con un codice approvato dal telefono (app/devices.py): la TV mostra un
+    # QR, il telefono già collegato approva. Spento = la TV fa solo il login con Authentik.
+    anki_pairing_enabled: bool = True
+    # Durata della sessione di un dispositivo collegato così. Più lunga di quella della PWA:
+    # sulla TV rifare il login è scomodo, e ogni sessione si può scollegare dalle Impostazioni.
+    anki_tv_session_days: float = Field(default=90, gt=0, le=400)
 
     # ---- server MCP (/mcp, docs/PIANO-HUB.md) --------------------------------------
     # Spento = niente /mcp né .well-known. Gli accessi sono due: i token `ask_…` (e il vecchio
@@ -240,6 +246,11 @@ class Settings(BaseSettings):
     @property
     def tokens_path(self) -> Path:
         return self.anki_data_dir / "tokens.json"
+
+    @property
+    def devices_path(self) -> Path:
+        """Sessioni dei dispositivi collegati con un codice (app/devices.py)."""
+        return self.anki_data_dir / "devices.json"
 
     @property
     def journal_path(self) -> Path:

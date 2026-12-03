@@ -20,6 +20,7 @@ export type SocketStatus = 'connecting' | 'open';
 const PONG_TIMEOUT_MS = 4000;
 /** Lo stesso id di schermata si è ricollegato altrove: questa connessione non serve più. */
 const CLOSE_REPLACED = 4409;
+const CLOSE_REVOKED = 4401;
 
 export function useRemoteSocket(
   query: string,
@@ -70,7 +71,7 @@ export function useRemoteSocket(
         if (disposed || event.code === CLOSE_REPLACED) return;
         setStatus('connecting');
         // handshake rifiutato: forse la sessione è scaduta (un 401 fa ripartire il login)
-        if (!opened) api.me().catch(() => {});
+        if (!opened || event.code === CLOSE_REVOKED) api.me().catch(() => {});
         const delay = Math.min(10_000, 500 * 2 ** attempts++);
         retryTimer = window.setTimeout(connect, delay);
       };

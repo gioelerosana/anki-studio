@@ -1,6 +1,7 @@
 /*
  * Shell dell'app: prima l'accesso con Authentik (app/auth.tsx), poi le schermate
- * scelte dall'hash (app/route.ts): mazzi, studio, aggiungi, libreria, impostazioni, telecomando.
+ * scelte dall'hash (app/route.ts): mazzi, studio, aggiungi, libreria, impostazioni, telecomando,
+ * collegamento di un dispositivo (la TV che chiede di entrare, approvata da qui).
  */
 import { useEffect } from 'react';
 import { AuthGate } from './app/auth';
@@ -10,6 +11,7 @@ import { ToastProvider } from './app/toasts';
 import { AddScreen } from './screens/AddScreen';
 import { DecksScreen } from './screens/DecksScreen';
 import { LibraryScreen } from './screens/LibraryScreen';
+import { LinkScreen } from './screens/LinkScreen';
 import { RemoteScreen } from './screens/RemoteScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { StudyScreen } from './screens/StudyScreen';
@@ -71,6 +73,8 @@ function Screen({ route }: { route: Route }) {
       return <RemoteScreen />;
     case 'library':
       return <LibraryScreen />;
+    case 'link':
+      return <LinkScreen />;
     default:
       return <DecksScreen />;
   }

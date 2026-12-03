@@ -325,11 +325,54 @@ export interface DeckOptionsInput {
 export interface AuthUser {
   name: string;
   username: string | null;
+  /** Sessione di un dispositivo collegato con un codice (Smart TV): non gestisce accessi né token. */
+  device: boolean;
 }
 
 export interface AuthLogout {
-  /** End-session di Authentik: ci si naviga per chiudere anche quella sessione. */
+  /** End-session di Authentik: ci si naviga per chiudere anche quella sessione. null per una TV collegata con un codice. */
   logout_url: string | null;
+}
+
+/* ---- collegamento di una Smart TV con un codice (specchio di schemas.py, backend/app/devices.py) ---- */
+
+/** Per la TV. `secret` resta in memoria e serve solo a `/poll`: mai a schermo né nel QR. */
+export interface PairingCreated {
+  secret: string;
+  /** 8 caratteri, mostrati come XXXX-XXXX e messi nel QR. */
+  code: string;
+  expires_in: number;
+  /** Secondi tra un controllo e l'altro. */
+  interval: number;
+}
+
+export interface PairingPoll {
+  /** `approved`: la risposta ha impostato il cookie di sessione; `expired`: serve un codice nuovo. */
+  status: 'pending' | 'approved' | 'rejected' | 'expired';
+  user: AuthUser | null;
+}
+
+/** Cosa vede il telefono prima di approvare. */
+export interface PairingInfo {
+  request_id: string;
+  /** Etichetta dallo User-Agent, es. «TV LG (webOS)». */
+  device: string;
+  user_agent: string;
+  ip: string;
+  created_at: number;
+  expires_in: number;
+}
+
+/** Dispositivo collegato con un codice (Impostazioni → Dispositivi). */
+export interface LinkedDevice {
+  id: string;
+  device: string;
+  user_agent: string;
+  ip: string;
+  last_ip: string | null;
+  created_at: number;
+  expires_at: number;
+  last_used_at: number | null;
 }
 
 /* ---- hub: creazione da agenti, libreria, token, diario delle operazioni (specchio di schemas.py, docs/PIANO-HUB.md) ---- */

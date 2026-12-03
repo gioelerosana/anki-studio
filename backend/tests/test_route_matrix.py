@@ -22,6 +22,9 @@ MATRIX = {
     ("GET", "/api/auth/callback"): PUBLIC,
     ("POST", "/api/auth/logout"): PUBLIC,
     ("WEBSOCKET", "/api/remote"): PUBLIC,
+    # la TV che chiede di collegarsi: anonime, con i loro limiti (routers/devices.py)
+    ("POST", "/api/auth/pair"): PUBLIC,
+    ("POST", "/api/auth/pair/poll"): PUBLIC,
     ("GET", "/api/decks"): READ,
     ("GET", "/api/notetypes"): READ,
     ("GET", "/api/search/notes"): READ,
@@ -64,6 +67,12 @@ MATRIX = {
     ("POST", "/api/tokens"): ADMIN,
     ("PATCH", "/api/tokens/{token_id}"): ADMIN,
     ("DELETE", "/api/tokens/{token_id}"): ADMIN,
+    # solo la sessione OIDC di una persona: nemmeno ANKI_API_TOKEN (require_owner_session)
+    ("POST", "/api/auth/pair/lookup"): ADMIN,
+    ("POST", "/api/auth/pair/approve"): ADMIN,
+    ("POST", "/api/auth/pair/reject"): ADMIN,
+    ("GET", "/api/devices"): ADMIN,
+    ("DELETE", "/api/devices/{device_id}"): ADMIN,
 }
 
 

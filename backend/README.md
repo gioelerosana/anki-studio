@@ -65,6 +65,8 @@ Tutto da variabili d'ambiente (o `.env`), vedi [`.env.example`](../.env.example)
 | `ANKI_OIDC_SCOPES` | `openid profile email` | Scope richiesti |
 | `ANKI_OIDC_ALLOWED_USERS` / `_GROUPS` | vuoti | Seconda barriera dopo le policy di Authentik: `preferred_username`/email o gruppi ammessi (virgole). Vuoti = decide Authentik |
 | `ANKI_SESSION_DAYS` | `30` | Durata della sessione della PWA; scaduta, la PWA rifà il login da sola |
+| `ANKI_TV_SESSION_DAYS` | `90` | Durata in giorni dei cookie dei dispositivi collegati con un codice |
+| `ANKI_PAIRING_ENABLED` | `true` | Consente nuovi collegamenti con un codice. Anche con `false` si possono vedere e revocare quelli esistenti |
 | `ANKI_DEV_LOGIN` | `false` | Solo sviluppo: login senza Authentik. Rifiutato insieme ad `ANKI_WEB_DIR` |
 | `ANKI_DESKTOP_KEY` | — | Solo l'app desktop (`apps/desktop`), che la genera a ogni avvio: accesso con l'header `X-Anki-Desktop-Key` al posto di Authentik. Rifiutata con `ANKI_OIDC_*` e `ANKI_DEV_LOGIN`; mai su un server |
 | `ANKI_MCP_ENABLED` | `true` | Server MCP su `/mcp` (e metadati OAuth). `false` = niente `/mcp` né `.well-known` (404) |
@@ -85,6 +87,34 @@ Tutto da variabili d'ambiente (o `.env`), vedi [`.env.example`](../.env.example)
 | `ANKI_TOKEN_MAX_FAILURES` / `_WINDOW_S` | `20` / `600` | Bearer sbagliati (e, a parte, login OIDC falliti) per IP prima del blocco; vedi "Sicurezza" |
 | `ANKI_LOGIN_MAX_FAILURES` / `_WINDOW_S` | `5` / `900` | Login AnkiWeb falliti prima del blocco |
 | `ANKIWEB_USERNAME` / `ANKIWEB_PASSWORD` | — | Login automatico al primo avvio (poi si possono togliere) |
+
+## Accesso su Smart TV
+
+| Rotta | Accesso | Funzione |
+|---|---|---|
+| `POST /api/auth/pair` | Anonimo, stessa origine | Crea una richiesta di due minuti con codice da mostrare, segreto per la TV e intervallo di polling |
+| `POST /api/auth/pair/poll` | Anonimo, stessa origine | Riceve `secret` nel corpo JSON. Dopo l'approvazione restituisce il cookie HttpOnly della TV |
+| `POST /api/auth/pair/lookup` | Sessione OIDC | Cerca `code` e mostra IP, User-Agent e ID della richiesta da confermare |
+| `POST /api/auth/pair/approve`, `/reject` | Sessione OIDC | Decide sulla richiesta identificata da `code` e `request_id` |
+| `GET /api/devices`, `DELETE /api/devices/{id}` | Sessione OIDC | Elenca o scollega i dispositivi approvati da quell'utente |
+
+Il QR contiene il codice nel frammento di un URL della stessa origine. La PWA lo rimuove
+dall'indirizzo prima del redirect a Authentik. Il segreto del polling resta nella TV. Il
+backend limita le richieste aperte e applica rate limit alla creazione, al polling e ai
+codici errati. Le richieste restano in memoria. Ciascuna richiesta approvata crea una sola
+sessione e può riconsegnare la stessa sessione fino alla scadenza del codice.
+
+Il cookie della TV mantiene l'identità di chi ha approvato. Le sessioni della TV possono
+studiare e usare il telecomando. La gestione di accessi, credenziali AnkiWeb e sync completa
+resta al telefono. Il backend conserva l'hash del segreto di sessione in
+`<ANKI_DATA_DIR>/devices.json` (0600). Il volume comprende il file nei backup completi dei
+dati. Se ripristini un backup precedente a una revoca, controlla l'elenco dei dispositivi
+prima di riaprire l'accesso. Un cookie sconosciuto o revocato restituisce 401 e lo
+scollegamento chiude anche i WebSocket del dispositivo. Creazione, decisione, scadenza e
+revoca vengono registrate nei log applicativi.
+
+Il flusso usa il router HTTPS e la callback OIDC esistenti. Per mostrare l'IP della TV, il
+backend usa l'indirizzo client già risolto da Uvicorn tramite gli header del proxy fidato.
 
 ## Sync
 
@@ -168,6 +198,7 @@ Tutto lo stato vive in `/data` nel container: il volume `anki-studio_anki-data` 
 /data/collection.media/       i file dei media
 /data/collection.media.db2    l'indice dei media per la sync
 /data/backups/*.colpkg        backup automatici (senza media)
+/data/devices.json           sessioni revocabili delle TV (hash del segreto di sessione)
 /data/sync_auth.json          la chiave di sync (segreta)
 ```
 

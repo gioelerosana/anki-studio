@@ -50,6 +50,7 @@ MAX_PEERS = 32
 # codici di chiusura applicativi (4000–4999)
 CLOSE_REPLACED = 4409  # stessa schermata riconnessa: la connessione vecchia non serve più
 CLOSE_BAD_MESSAGE = 4400
+CLOSE_REVOKED = 4401  # dispositivo scollegato dalle Impostazioni
 
 
 @dataclass(eq=False)
@@ -60,6 +61,8 @@ class Peer:
     state: dict[str, Any] | None = None
     # l'ultima volta che lo schermo era in primo piano: vince il più recente
     active_at: float = field(default=0.0)
+    # aperto da un dispositivo collegato con un codice (Smart TV): si chiude se lo si scollega
+    device_id: str | None = None
 
     async def send(self, message: dict[str, Any]) -> None:
         try:
@@ -94,6 +97,17 @@ class RemoteHub:
         return max(candidates, key=lambda p: p.active_at, default=None)
 
     # ---- registrazione ----------------------------------------------------
+
+    async def close_device(self, device_id: str) -> None:
+        """Chiude le connessioni di un dispositivo appena scollegato: l'accesso si controlla
+        all'apertura del WebSocket, e senza questo una TV scollegata resterebbe in ascolto."""
+        peers = [p for p in [*self.screens.values(), *self.remotes] if p.device_id == device_id]
+        for peer in peers:
+            try:
+                await peer.ws.close(CLOSE_REVOKED)
+            except Exception:  # noqa: BLE001 - già chiusa
+                pass
+            await self.remove(peer)
 
     async def add_screen(self, peer: Peer) -> None:
         assert peer.screen_id is not None
@@ -204,7 +218,8 @@ async def remote_socket(
     hub: RemoteHub = websocket.app.state.remote
     # chiusura prima di accept() = handshake rifiutato (403): niente dettagli a chi non è entrato
     # Bearer: `ANKI_API_TOKEN`, o un token `remote` solo come schermo (il ponte del desktop)
-    if websocket_session(websocket, settings, role) is None:
+    identity = websocket_session(websocket, settings, role)
+    if identity is None:
         await websocket.close(status.WS_1008_POLICY_VIOLATION)
         return
     if hub.full or (role == "screen" and screen_id is None):
@@ -212,7 +227,16 @@ async def remote_socket(
         return
 
     await websocket.accept()
-    peer = Peer(websocket, role, screen_id if role == "screen" else None)
+    # Durante accept() «Scollega» potrebbe aver già chiuso le connessioni registrate.
+    # Dopo questo controllo add_screen/add_remote registrano il peer prima di cedere il loop.
+    devices = websocket.app.state.devices
+    device_id = identity.device_id
+    if device_id is not None and devices.get(device_id) is None:
+        await websocket.close(CLOSE_REVOKED)
+        return
+    peer = Peer(
+        websocket, role, screen_id if role == "screen" else None, device_id=device_id
+    )
     if role == "screen":
         await hub.add_screen(peer)
     else:
@@ -220,6 +244,10 @@ async def remote_socket(
     try:
         while True:
             data = await websocket.receive_json()
+            if device_id is not None and devices.get(device_id) is None:
+                # La revoca su disco può precedere la chiusura del socket.
+                await websocket.close(CLOSE_REVOKED)
+                return
             try:
                 if not isinstance(data, dict):
                     raise ValueError("messaggio non valido")

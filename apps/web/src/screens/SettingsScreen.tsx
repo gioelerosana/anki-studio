@@ -6,7 +6,7 @@
  * «Mazzi» è la sezione principale: apre le opzioni di ogni mazzo (DeckOptionsPanel).
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Bot, ChevronLeft, ChevronRight, Cloud, Gamepad2, Info, Keyboard, Layers, LogOut, Palette, UserRound } from 'lucide-react';
+import { Bot, ChevronLeft, ChevronRight, Cloud, Gamepad2, Info, Keyboard, Layers, LogOut, MonitorSmartphone, Palette, UserRound } from 'lucide-react';
 import {
   Banner,
   Button,
@@ -29,6 +29,7 @@ import { androidAppVersion } from '../app/native';
 import { formatDuration, formatRelative } from '../app/format';
 import { navigate, type SettingsSection } from '../app/route';
 import { AgentsSection } from '../agents/AgentsSection';
+import { DevicesSection } from '../devices/DevicesSection';
 import { RemoteBridgeSection } from '../remote/RemoteBridgeSection';
 import { Group, Row } from '../components/SettingsParts';
 import { ZoomSetting } from '../components/ZoomSetting';
@@ -80,6 +81,7 @@ const SECTIONS: { id: SettingsSection; label: string; icon: ReactNode }[] = [
   { id: 'sync', label: 'Sync', icon: <Cloud /> },
   { id: 'agents', label: 'Agenti', icon: <Bot /> },
   { id: 'remote', label: 'Telecomando', icon: <Gamepad2 /> },
+  { id: 'devices', label: 'Dispositivi', icon: <MonitorSmartphone /> },
   { id: 'account', label: 'Account', icon: <UserRound /> },
   { id: 'shortcuts', label: 'Tastiera', icon: <Keyboard /> },
   { id: 'about', label: 'Informazioni', icon: <Info /> },
@@ -87,7 +89,10 @@ const SECTIONS: { id: SettingsSection; label: string; icon: ReactNode }[] = [
 
 // Sul desktop non c'è il server MCP né i token: gli agenti lavorano con il server cloud. Il
 // telecomando invece c'è solo lì: nel browser il telefono vede già lo schermo dallo stesso server.
-const VISIBLE_SECTIONS = SECTIONS.filter((s) => (desktop ? s.id !== 'agents' : s.id !== 'remote'));
+// Nemmeno i dispositivi collegati con un codice: sono le TV che entrano nel server.
+const VISIBLE_SECTIONS = SECTIONS.filter((s) =>
+  desktop ? s.id !== 'agents' && s.id !== 'devices' : s.id !== 'remote',
+);
 
 export function SettingsScreen({ section = 'decks', deckId }: { section?: SettingsSection; deckId?: number }) {
   const { settings, update } = useSettings();
@@ -128,7 +133,8 @@ export function SettingsScreen({ section = 'decks', deckId }: { section?: Settin
           aria-label="Sezioni"
           className="flex shrink-0 gap-1 overflow-x-auto border-b px-3 py-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] md:w-56 md:flex-col md:overflow-visible md:border-b-0 md:border-r md:p-3 md:pl-[max(0.75rem,env(safe-area-inset-left))]"
         >
-          {VISIBLE_SECTIONS.map((item) => (
+          {/* una TV collegata con un codice non gestisce i token degli agenti (il backend li nega) */}
+          {VISIBLE_SECTIONS.filter((item) => !(user?.device && item.id === 'agents')).map((item) => (
             <button
               key={item.id}
               type="button"
@@ -232,9 +238,11 @@ export function SettingsScreen({ section = 'decks', deckId }: { section?: Settin
               </Group>
             ) : null}
 
-            {section === 'agents' && !desktop ? <AgentsSection /> : null}
+            {section === 'agents' && !desktop && !user?.device ? <AgentsSection /> : null}
 
             {section === 'remote' && desktop ? <RemoteBridgeSection /> : null}
+
+            {section === 'devices' && !desktop ? <DevicesSection /> : null}
 
             {section === 'account' && desktop ? (
               <Group title="Account">
@@ -246,7 +254,16 @@ export function SettingsScreen({ section = 'decks', deckId }: { section?: Settin
 
             {section === 'account' && !desktop ? (
               <Group title="Account">
-                <Row label={user?.name || 'Account Authentik'} hint={user?.username ? `Accesso con Authentik come ${user.username}` : 'Accesso con Authentik'}>
+                <Row
+                  label={user?.name || 'Account Authentik'}
+                  hint={
+                    user?.device
+                      ? `Dispositivo collegato con un codice approvato dal telefono${user.username ? ` (${user.username})` : ''}`
+                      : user?.username
+                        ? `Accesso con Authentik come ${user.username}`
+                        : 'Accesso con Authentik'
+                  }
+                >
                   <Button variant="destructive-outline" icon={<LogOut />} onClick={() => setConfirmLogout(true)} className="coarse:h-10">
                     Esci
                   </Button>

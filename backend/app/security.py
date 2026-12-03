@@ -14,7 +14,7 @@ import threading
 import time
 from collections import deque
 from dataclasses import dataclass
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from fastapi import Depends, HTTPException, Request, status
 from starlette.requests import HTTPConnection
@@ -23,6 +23,9 @@ from .config import Settings, get_settings
 from .journal import ADMIN_ACTOR, SESSION_ACTOR, Actor
 from .logging_setup import register_secret
 from .tokens import TOKEN_PREFIX, TokenStore, agent_slug
+
+if TYPE_CHECKING:
+    from .devices import DeviceStore
 
 log = logging.getLogger(__name__)
 
@@ -72,6 +75,24 @@ class RateLimiter:
                 for k in [k for k, v in self._events.items() if not v][:5_000]:
                     del self._events[k]
 
+    def take(self, key: str) -> int:
+        """Verifica e conteggio in un passo solo (sotto lo stesso lock): 0 = si procede e
+        l'evento è contato, altrimenti i secondi da aspettare (e niente conteggio). Per i
+        limiti che contano ogni richiesta, non solo i fallimenti: fra un `retry_after` e un
+        `hit` separati due richieste insieme passerebbero entrambe all'ultimo posto libero."""
+        if self.max_events <= 0:
+            return 0
+        now = time.monotonic()
+        with self._lock:
+            q = self._prune(key, now)
+            if len(q) >= self.max_events:
+                return max(1, math.ceil(q[0] + self.window_s - now))
+            q.append(now)
+            if len(self._events) > 10_000:
+                for k in [k for k, v in self._events.items() if not v][:5_000]:
+                    del self._events[k]
+            return 0
+
     def reset(self, key: str) -> None:
         with self._lock:
             self._events.pop(key, None)
@@ -83,7 +104,7 @@ def client_key(request: HTTPConnection) -> str:
     return request.client.host if request.client else "unknown"
 
 
-def _too_many(retry: int, what: str) -> HTTPException:
+def too_many(retry: int, what: str) -> HTTPException:
     return HTTPException(
         status.HTTP_429_TOO_MANY_REQUESTS,
         f"Troppi tentativi {what}: riprova tra {retry} s",
@@ -155,8 +176,29 @@ def cookie_secure(request: Request) -> bool:
 
 
 def read_session(request: HTTPConnection) -> dict | None:
+    """Il contenuto del cookie di sessione, o None.
+
+    Due tipi, stesso cookie, scopi di firma diversi: `session` (login OIDC, stateless come
+    sempre) e `device` (Smart TV collegata con un codice, app/devices.py), che vale solo finché
+    il suo `sid` è nello store. Lo scopo diverso fa sì che una versione precedente dell'app,
+    dopo un rollback, non accetti mai un cookie di un dispositivo già scollegato."""
     signer: Signer = request.app.state.signer
-    return signer.loads("session", request.cookies.get(SESSION_COOKIE))
+    raw = request.cookies.get(SESSION_COOKIE)
+    session = signer.loads("session", raw)
+    if session is not None:
+        return session
+    device = signer.loads("device", raw)
+    if device is None or not isinstance(device.get("sid"), str):
+        return None
+    store: DeviceStore | None = getattr(request.app.state, "devices", None)
+    found = (
+        store.verify(device["sid"], str(device.get("sub") or ""), client_key(request))
+        if store is not None
+        else None
+    )
+    if found is None:
+        return None
+    return {"sub": found.sub, "name": found.name, "username": found.username, "device_id": found.id}
 
 
 def _bearer(request: HTTPConnection) -> str | None:
@@ -172,7 +214,7 @@ def check_blocked(request: HTTPConnection) -> None:
     limiter: RateLimiter = request.app.state.token_limiter
     retry = limiter.retry_after(client_key(request))
     if retry:
-        raise _too_many(retry, "con credenziali sbagliate")
+        raise too_many(retry, "con credenziali sbagliate")
 
 
 def record_auth_failure(request: HTTPConnection, what: str) -> None:
@@ -192,7 +234,7 @@ def check_bearer_blocked(request: HTTPConnection) -> None:
         return
     retry = request.app.state.bearer_limiter.retry_after(client_key(request))
     if retry:
-        raise _too_many(retry, "con credenziali sbagliate")
+        raise too_many(retry, "con credenziali sbagliate")
 
 
 def record_bearer_failure(request: HTTPConnection, what: str) -> None:
@@ -226,7 +268,7 @@ def _unauthorized() -> HTTPException:
     return HTTPException(status.HTTP_401_UNAUTHORIZED, "Accesso richiesto")
 
 
-def _same_origin(request: HTTPConnection, settings: Settings) -> bool:
+def same_origin(request: HTTPConnection, settings: Settings) -> bool:
     """Contro il CSRF sulle richieste che modificano dati con il cookie di sessione.
 
     SameSite=Lax ferma gli altri siti, non gli altri sottodomini di jshep.xyz (stesso
@@ -262,6 +304,11 @@ class Identity:
     scope: Literal["admin", "read", "write", "remote"] = "admin"
     username: str | None = None
     token_id: str | None = None
+    # sessione di un dispositivo collegato con un codice (Smart TV, app/devices.py): è l'utente,
+    # ma non gestisce accessi né credenziali (`_DEVICE_DENIED`)
+    device_id: str | None = None
+    # `sub` OIDC della sessione (None per Bearer e app desktop): di chi sono i dispositivi
+    sub: str | None = None
 
     @property
     def scoped(self) -> bool:
@@ -326,6 +373,19 @@ def token_may(identity: Identity, method: str, path: str) -> bool:
     if identity.scope != "write":
         return False
     return any(method == m and rx.fullmatch(api_path) for m, rx in _WRITE_RE)
+
+
+# Cosa una sessione di un dispositivo (Smart TV) NON può fare: tutto ciò che crea accessi che
+# sopravvivrebbero allo «Scollega» (token degli agenti, altri dispositivi), tocca le credenziali
+# AnkiWeb o sovrascrive una collezione intera. Per il resto è l'utente che ha approvato.
+_DEVICE_DENIED = re.compile(
+    r"/api/(?:tokens(?:/.*)?|devices(?:/.*)?|auth/pair/(?:lookup|approve|reject)"
+    r"|sync/(?:full|login|logout))"
+)
+
+
+def device_may(identity: Identity, path: str) -> bool:
+    return identity.device_id is None or _DEVICE_DENIED.fullmatch(path) is None
 
 
 def _forbidden_for_token() -> HTTPException:
@@ -397,7 +457,7 @@ def require_auth(request: Request, settings: Settings = Depends(get_settings)) -
         raise _unauthorized()
     # anche per il desktop: la chiave la aggiunge Electron a ogni richiesta verso l'API, pure a
     # quelle che una pagina esterna aperta nella finestra facesse partire
-    if request.method not in _SAFE_METHODS and not _same_origin(request, settings):
+    if request.method not in _SAFE_METHODS and not same_origin(request, settings):
         log.warning(
             "Richiesta da un'altra origine rifiutata",
             extra={"client": client_key(request), "path": request.url.path},
@@ -407,8 +467,31 @@ def require_auth(request: Request, settings: Settings = Depends(get_settings)) -
         kind="session",
         name=str(session.get("name") or ""),
         username=session.get("username"),
+        device_id=session.get("device_id"),
+        sub=session.get("sub") if isinstance(session.get("sub"), str) else None,
     )
+    if not device_may(identity, request.url.path):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "Da un dispositivo collegato con un codice non si può: usa il telefono"
+        )
     request.state.identity = identity
+    return identity
+
+
+def require_owner_session(
+    identity: Identity = Depends(require_auth), settings: Settings = Depends(get_settings)
+) -> Identity:
+    """Solo la sessione OIDC di una persona (o quella di sviluppo): niente Bearer (agenti,
+    script, ANKI_API_TOKEN), niente app desktop, niente sessioni dei dispositivi. Per approvare
+    un collegamento e gestire i dispositivi collegati. Le rotte la mettono accanto a
+    `require_auth` (FastAPI la esegue una volta sola per richiesta)."""
+    if (
+        identity.kind != "session"
+        or identity.device_id is not None
+        or settings.desktop_mode
+        or not identity.sub
+    ):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Serve l'accesso con Authentik da questo dispositivo")
     return identity
 
 
@@ -453,14 +536,18 @@ def websocket_session(
     session = read_session(websocket) if desktop is None else {"name": desktop.name}
     if session is None:
         return None
-    if not _same_origin(websocket, settings):
+    if not same_origin(websocket, settings):
         log.warning(
             "WebSocket da un'altra origine rifiutato",
             extra={"client": client_key(websocket), "path": websocket.url.path},
         )
         return None
     return Identity(
-        kind="session", name=str(session.get("name") or ""), username=session.get("username")
+        kind="session",
+        name=str(session.get("name") or ""),
+        username=session.get("username"),
+        device_id=session.get("device_id"),
+        sub=session.get("sub") if isinstance(session.get("sub"), str) else None,
     )
 
 
@@ -470,7 +557,7 @@ def check_login_rate(request: Request) -> None:
     for key in (client_key(request), "*"):
         retry = limiter.retry_after(key)
         if retry:
-            raise _too_many(retry, "di login")
+            raise too_many(retry, "di login")
 
 
 def record_login_attempt(request: Request, ok: bool) -> None:

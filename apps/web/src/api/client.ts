@@ -12,6 +12,10 @@ import type {
   AuthLogout,
   AuthUser,
   CardPreview,
+  LinkedDevice,
+  PairingCreated,
+  PairingInfo,
+  PairingPoll,
   DeckDeleteOut,
   DeckInfo,
   DeckNode,
@@ -41,6 +45,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** Secondi da aspettare (header Retry-After dei 429 e dei 503), se il server li indica. */
+    readonly retryAfter: number | null = null,
   ) {
     super(message);
   }
@@ -75,7 +81,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     } catch {
       // risposta non JSON
     }
-    throw new ApiError(res.status, detail);
+    const retry = Number(res.headers.get('Retry-After'));
+    throw new ApiError(res.status, detail, Number.isFinite(retry) && retry > 0 ? retry : null);
   }
   return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }
@@ -83,6 +90,21 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 export const api = {
   me: () => request<AuthUser>('GET', '/auth/me'),
   logout: () => request<AuthLogout>('POST', '/auth/logout'),
+
+  /* ---- collegamento di una Smart TV con un codice (backend/app/devices.py) ---- */
+  /** La TV: nuova richiesta, con il codice da mostrare e il segreto per `pairPoll`. */
+  pairStart: () => request<PairingCreated>('POST', '/auth/pair'),
+  /** La TV: com'è andata. Se `approved`, la risposta ha già impostato il cookie di sessione. */
+  pairPoll: (secret: string) => request<PairingPoll>('POST', '/auth/pair/poll', { secret }),
+  /** Il telefono: chi chiede di entrare con questo codice (404 se sbagliato o scaduto). */
+  pairLookup: (code: string) => request<PairingInfo>('POST', '/auth/pair/lookup', { code }),
+  pairApprove: (code: string, requestId: string) =>
+    request<void>('POST', '/auth/pair/approve', { code, request_id: requestId }),
+  pairReject: (code: string, requestId: string) =>
+    request<void>('POST', '/auth/pair/reject', { code, request_id: requestId }),
+  devices: () => request<LinkedDevice[]>('GET', '/devices'),
+  /** Scollega: da subito quel dispositivo torna alla schermata del codice. */
+  revokeDevice: (id: string) => request<void>('DELETE', `/devices/${encodeURIComponent(id)}`),
 
   decks: () => request<DeckNode[]>('GET', '/decks'),
   todayStats: () => request<TodayStats>('GET', '/stats/today'),

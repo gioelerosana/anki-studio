@@ -423,11 +423,75 @@ class AuthUser(BaseModel):
 
     name: str
     username: str | None = None
+    # sessione di un dispositivo collegato con un codice (Smart TV): non gestisce accessi
+    device: bool = False
 
 
 class AuthLogout(BaseModel):
-    # end-session di Authentik: la PWA ci naviga per chiudere anche quella sessione
+    # end-session di Authentik: la PWA ci naviga per chiudere anche quella sessione.
+    # None per un dispositivo collegato con un codice: si scollega solo lui, non Authentik.
     logout_url: str | None = None
+
+
+# ---- collegamento di un dispositivo con un codice (Smart TV, app/devices.py) ------------------
+
+
+class PairingCreated(BaseModel):
+    """Per la TV. `secret` resta nella TV (solo per `/poll`), mai a schermo né nel QR."""
+
+    secret: str
+    # 8 caratteri, da mostrare come XXXX-XXXX e da mettere nel QR
+    code: str
+    expires_in: int
+    # ogni quanti secondi chiedere com'è andata
+    interval: int
+
+
+class PairingPollIn(BaseModel):
+    secret: str = Field(min_length=20, max_length=100)
+
+
+class PairingPollOut(BaseModel):
+    # approved: la risposta imposta il cookie di sessione; expired: chiedi un codice nuovo
+    status: Literal["pending", "approved", "rejected", "expired"]
+    user: AuthUser | None = None
+
+
+class PairingCodeIn(BaseModel):
+    code: str = Field(min_length=1, max_length=32)
+
+
+class PairingDecideIn(PairingCodeIn):
+    # l'id ricevuto dal lookup: si decide sulla richiesta che si è vista
+    request_id: str = Field(min_length=1, max_length=32)
+
+
+class PairingInfo(BaseModel):
+    """Cosa vede il telefono prima di approvare."""
+
+    request_id: str
+    # etichetta dallo User-Agent, es. «TV LG (webOS)»: un'indicazione, lo UA lo sceglie il client
+    device: str
+    user_agent: str
+    ip: str
+    # secondi epoch
+    created_at: int
+    expires_in: int
+
+
+class DeviceOut(BaseModel):
+    """Un dispositivo collegato con un codice (Impostazioni → Dispositivi)."""
+
+    id: str
+    device: str
+    user_agent: str
+    # IP al collegamento e all'ultimo uso
+    ip: str
+    last_ip: str | None = None
+    # secondi epoch
+    created_at: int
+    expires_at: int
+    last_used_at: int | None = None
 
 
 # ---- hub: creazione da agenti, libreria, diario e annullamento, token (docs/PIANO-HUB.md) --------
