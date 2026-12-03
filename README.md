@@ -41,6 +41,24 @@ indietro, barre di sistema, splash, sintesi vocale e schermo acceso. L'APK lo co
 Actions: di prova a ogni PR, firmato e allegato alla release a ogni tag `vX.Y.Z`. Tutto in
 [apps/android/README.md](apps/android/README.md).
 
+## Accesso su Smart TV
+
+Apri Anki Studio sulla TV. Se il browser non viene riconosciuto come Smart TV, apri
+`https://anki.jshep.xyz/tv` e salvalo nei preferiti. Inquadra il QR con la fotocamera del
+telefono, oppure apri **Impostazioni → Dispositivi → Collega un dispositivo** e inserisci il
+codice della TV. Dopo l'accesso con Authentik, controlla il codice e il dispositivo indicato e
+conferma. Da **Dispositivi** puoi anche scollegare la TV.
+
+Il codice dura due minuti. L'accesso dura 90 giorni per impostazione predefinita. Il QR funziona
+con la fotocamera di sistema, mentre l'inserimento manuale è disponibile anche nella PWA
+aperta dall'app Android. Sulla TV puoi anche scegliere **Accedi con Authentik**.
+
+Il percorso `/tv` usa il browser e la build PWA esistenti. Il target predefinito di Vite 6
+parte da Chrome 87. LG indica Chromium 87 per webOS TV 22 e Chromium 79 per webOS 6.x, che
+resta fuori da quel target. La prova sul modello di TV in uso resta da fare.
+[Compatibilità Vite](https://v6.vite.dev/guide/build#browser-compatibility) ·
+[Motori webOS TV](https://webostv.developer.lge.com/develop/specifications/web-api-and-web-engine)
+
 ## L'immagine Docker
 
 Un'unica immagine, `ghcr.io/gioelerosana/anki-studio`, per `linux/amd64` e `linux/arm64`. Dentro
