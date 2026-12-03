@@ -47,7 +47,7 @@ import { useRemoteStudy, type RemoteStudyState } from '../remote/RemoteScreenPro
 import { useSettings } from '../settings';
 import { CardView } from '../study/CardView';
 import { FlagModal } from '../study/FlagModal';
-import { ReadingAnswerBar, ReadingTopBar, TextSizeControl, changeReadingScale, useReadingMode } from '../study/ReadingMode';
+import { ReadingAnswerBar, ReadingTimer, ReadingTopBar, TextSizeControl, changeReadingScale, useReadingMode } from '../study/ReadingMode';
 import { playAv, primeAudio, stopAv, useAudioUnlocked } from '../study/audio';
 import { flagColor, flagLabel } from '../study/flags';
 import { useCardTimer } from '../study/useCardTimer';
@@ -77,7 +77,14 @@ export function StudyScreen({ deckId }: { deckId: number }) {
   const [flagging, setFlagging] = useState(false);
   const [answeredInSession, setAnsweredInSession] = useState(0);
   const card = state?.card ?? null;
-  const elapsed = useCardTimer(card?.card_id ?? null);
+  // Con il numero di risposte: una carta che torna subito (es. «Di nuovo» sull'ultima rimasta)
+  // ha lo stesso id, ma è una nuova presentazione e il tempo deve ripartire.
+  const presentation = card ? `${card.card_id}:${answeredInSession}` : null;
+  const elapsed = useCardTimer(presentation);
+  // Stesso conteggio (senza il tempo in background), ma riparte solo cambiando mazzo.
+  const sessionElapsed = useCardTimer(deckId);
+  // «Secondi massimi di risposta» del preset, per la linea del cronometro in modalità lettura.
+  const [answerLimit, setAnswerLimit] = useState<number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(
@@ -104,6 +111,18 @@ export function StudyScreen({ deckId }: { deckId: number }) {
       .catch(() => {});
     return stopAv;
   }, [deckId, load]);
+
+  useEffect(() => {
+    if (!reading) return;
+    let alive = true;
+    api
+      .deckOptions(deckId)
+      .then((o) => alive && setAnswerLimit(o.max_answer_seconds))
+      .catch(() => {}); // senza limite il cronometro funziona lo stesso
+    return () => {
+      alive = false;
+    };
+  }, [reading, deckId]);
 
   // Una sync (anche partita da un altro schermo) può aver cambiato la coda.
   const firstVersion = useRef(dataVersion);
@@ -388,6 +407,17 @@ export function StudyScreen({ deckId }: { deckId: number }) {
         <ReadingTopBar
           title={deckName}
           center={state && !state.done ? <QueueCounts counts={state.counts} current={card?.queue} className="gap-4 text-sm" /> : null}
+          timer={
+            card && !state?.done ? (
+              <ReadingTimer
+                cardElapsed={elapsed}
+                sessionElapsed={sessionElapsed}
+                cardKey={presentation}
+                frozen={revealed}
+                limitSeconds={answerLimit}
+              />
+            ) : null
+          }
           actions={
             <>
               {remoteBadge}

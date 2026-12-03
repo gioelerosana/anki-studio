@@ -7,7 +7,7 @@
  */
 import { useCallback, useEffect, useRef } from 'react';
 
-export function useCardTimer(cardId: number | null) {
+export function useCardTimer(cardId: string | number | null) {
   const start = useRef(performance.now());
   const hiddenSince = useRef<number | null>(null);
   const hiddenTotal = useRef(0);
