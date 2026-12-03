@@ -16,6 +16,10 @@ export interface DesktopInfo {
   isMaximized: () => Promise<boolean>;
   /** Restituisce la funzione per smettere di ascoltare. */
   onMaximizedChange: (callback: (maximized: boolean) => void) => () => void;
+  /** Schermo intero della finestra (modalità lettura dello studio). */
+  setFullScreen: (value: boolean) => void;
+  isFullScreen: () => Promise<boolean>;
+  onFullScreenChange: (callback: (fullScreen: boolean) => void) => () => void;
   /** Zoom della finestra (1 = 100%), salvato dal processo principale tra un avvio e l'altro. */
   getZoom: () => Promise<number>;
   /** Restituisce il valore applicato, già riportato nei limiti (50–300%). */

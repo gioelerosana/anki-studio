@@ -9,8 +9,8 @@
  * perché l'HTML passa da `sanitizeCardHtml`. Il riquadro contiene anche il disegno
  * (`contain: paint`): niente che esca o copra l'interfaccia.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { BASE_CARD_CSS, NIGHT_FALLBACK_CSS, prepareCardCss, sanitizeCardHtml } from './cardContent';
+import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties } from 'react';
+import { BASE_CARD_CSS, NIGHT_FALLBACK_CSS, READING_CARD_CSS, prepareCardCss, sanitizeCardHtml } from './cardContent';
 
 export interface CardViewProps {
   html: string;
@@ -20,6 +20,8 @@ export interface CardViewProps {
   /** Tap su un'area della carta che non è un controllo (link, audio, campo). */
   onTap?: () => void;
   onPlay?: (side: 'q' | 'a', index: number) => void;
+  /** Modalità lettura: carta centrata e ingrandita di questo fattore (1 = normale). */
+  readingScale?: number;
   className?: string;
 }
 
@@ -31,7 +33,8 @@ const loadMath = () => (mathModule ??= import('./math'));
 
 const CONTAINED = { contain: 'paint', isolation: 'isolate' } as const;
 
-export function CardView({ html, css, cardClass, dark, onTap, onPlay, className }: CardViewProps) {
+export function CardView({ html, css, cardClass, dark, onTap, onPlay, readingScale, className }: CardViewProps) {
+  const reading = readingScale !== undefined;
   const hostRef = useRef<HTMLDivElement>(null);
   const handlers = useRef({ onTap, onPlay });
   handlers.current = { onTap, onPlay };
@@ -67,6 +70,11 @@ export function CardView({ html, css, cardClass, dark, onTap, onPlay, className 
     body.appendChild(qa);
 
     const nodes: Node[] = [base, own];
+    if (reading) {
+      const layout = document.createElement('style');
+      layout.textContent = READING_CARD_CSS;
+      nodes.push(layout);
+    }
     if (dark && !prepared.hasNightBackground) {
       const fallback = document.createElement('style');
       fallback.textContent = NIGHT_FALLBACK_CSS;
@@ -81,7 +89,7 @@ export function CardView({ html, css, cardClass, dark, onTap, onPlay, className 
         if (qa.isConnected) math.typesetMath(qa);
       });
     }
-  }, [html, prepared, cardClass, dark]);
+  }, [html, prepared, cardClass, dark, reading]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -111,5 +119,12 @@ export function CardView({ html, css, cardClass, dark, onTap, onPlay, className 
   // `contain: paint` + `isolation` in linea (e non nel CSS dello shadow root, che il tipo di nota
   // può sovrascrivere): un `position: fixed` o uno z-index enorme nella carta restano dentro il
   // suo riquadro, così un'anteprima nella libreria non può coprire i pulsanti della vista.
-  return <div ref={hostRef} className={className} style={CONTAINED} />;
+  const style = useMemo(
+    () =>
+      reading
+        ? ({ ...CONTAINED, zoom: readingScale, '--reading-scale': String(readingScale) } as CSSProperties)
+        : CONTAINED,
+    [reading, readingScale],
+  );
+  return <div ref={hostRef} className={className} style={style} />;
 }
