@@ -401,7 +401,7 @@ export function StudyScreen({ deckId }: { deckId: number }) {
       {reading ? (
         <ReadingTopBar
           title={deckName}
-          center={state && !state.done ? <QueueCounts counts={state.counts} current={card?.queue} className="gap-4 text-sm" /> : null}
+          counts={state && !state.done ? <QueueCounts counts={state.counts} current={card?.queue} className="gap-3 text-sm" /> : null}
           timer={timer}
           exit={
             <IconButton label="Esci dalla modalità lettura (Esc)" onClick={() => setReading(false)}>

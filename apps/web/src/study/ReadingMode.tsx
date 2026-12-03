@@ -137,32 +137,32 @@ export function useClock(): string {
 }
 
 /**
- * Striscia in alto, bilanciata come la barra della vista normale: a sinistra l'uscita (al posto
- * di «Mazzi»), il mazzo e l'ora; al centro i contatori; a destra le azioni sulla carta. La barra
- * del tempo (`timer`) corre sul bordo basso.
+ * Striscia in alto: il mazzo al centro della finestra (colonne laterali uguali); a sinistra
+ * l'uscita (al posto di «Mazzi»), i contatori e l'ora; a destra le azioni sulla carta. La
+ * barra del tempo (`timer`) corre sul bordo basso.
  */
 export function ReadingTopBar({
   title,
-  center,
+  counts,
   timer,
   exit,
   actions,
 }: {
   title: string;
-  center?: ReactNode;
+  counts?: ReactNode;
   timer?: ReactNode;
   exit: ReactNode;
   actions: ReactNode;
 }) {
   const time = useClock();
   return (
-    <header className="relative grid h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)]">
-      <div className="flex min-w-0 items-center gap-2">
+    <header className="relative grid h-14 shrink-0 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)]">
+      <div className="flex items-center gap-3">
         {exit}
-        <span className="truncate text-sm text-muted-foreground">{title}</span>
-        <span className="shrink-0 font-mono text-sm tabular-nums text-muted-foreground/70 max-md:hidden">· {time}</span>
+        {counts}
+        <span className="font-mono text-sm tabular-nums text-muted-foreground/70 max-lg:hidden">{time}</span>
       </div>
-      <div className="flex justify-center">{center}</div>
+      <span className="min-w-0 truncate text-center text-sm font-medium">{title}</span>
       <div className="flex items-center justify-end gap-1">{actions}</div>
       {timer}
     </header>

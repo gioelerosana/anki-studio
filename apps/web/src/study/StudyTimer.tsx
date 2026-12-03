@@ -16,8 +16,9 @@ export interface StudyTimerProps {
   /** Cambia a ogni presentazione di una carta: la barra riparte da zero. */
   cardKey: string | null;
   /**
-   * Girata la carta la barra si ferma: mostra quanto ci è voluto a ricordare, come il timer di
-   * Anki desktop. Il tempo mandato con la risposta resta quello completo.
+   * Girata la carta la barra si ferma e si attenua: resta il segno di quanto ci è voluto a
+   * ricordare, come il timer di Anki desktop, senza attirare l'occhio. Il tempo mandato con la
+   * risposta resta quello completo.
    */
   frozen: boolean;
   /** Tempo obiettivo per carta in secondi; 0 = nessuna barra. */
@@ -47,14 +48,23 @@ export function StudyTimer({ cardElapsed, cardKey, frozen, targetSeconds }: Stud
   if (limitMs <= 0) return null;
   return (
     // Sul bordo basso della barra in alto: l'header è posizionato (sticky o relative).
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-border/40" aria-hidden>
+    // Girata la carta la barra passa in secondo piano: il tempo che conta è finito, resta solo
+    // un segno tenue di quanto ci è voluto.
+    <div
+      className={cn(
+        'pointer-events-none absolute inset-x-0 bottom-0 h-1 transition-opacity duration-300 motion-reduce:transition-none',
+        frozen ? 'opacity-25' : 'bg-border/40',
+      )}
+      aria-hidden
+    >
       <div
         // nuova carta = nuovo elemento: la barra riparte da zero senza scorrere all'indietro
         key={cardKey ?? undefined}
         className={cn(
-          'h-full transition-[width,background-color] duration-1000 ease-linear motion-reduce:transition-none',
-          over ? 'bg-warning' : 'bg-primary/60',
-          frozen && 'transition-none',
+          'h-full',
+          frozen
+            ? 'bg-muted-foreground'
+            : cn('transition-[width] duration-1000 ease-linear motion-reduce:transition-none', over ? 'bg-warning' : 'bg-primary/60'),
         )}
         style={{ width: `${Math.min(1, cardMs / limitMs) * 100}%` }}
       />
