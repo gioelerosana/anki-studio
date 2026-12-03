@@ -51,6 +51,7 @@ import { ReadingAnswerBar, ReadingTopBar, TextSizeControl, changeReadingScale, u
 import { playAv, primeAudio, stopAv, useAudioUnlocked } from '../study/audio';
 import { flagColor, flagLabel } from '../study/flags';
 import { useCardTimer } from '../study/useCardTimer';
+import { StudyTimer } from '../study/StudyTimer';
 import { useSync } from '../sync/SyncProvider';
 
 const RATINGS: { rating: Rating; label: string }[] = [
@@ -77,7 +78,10 @@ export function StudyScreen({ deckId }: { deckId: number }) {
   const [flagging, setFlagging] = useState(false);
   const [answeredInSession, setAnsweredInSession] = useState(0);
   const card = state?.card ?? null;
-  const elapsed = useCardTimer(card?.card_id ?? null);
+  // Con il numero di risposte: una carta che torna subito (es. «Di nuovo» sull'ultima rimasta)
+  // ha lo stesso id, ma è una nuova presentazione e il tempo deve ripartire.
+  const presentation = card ? `${card.card_id}:${answeredInSession}` : null;
+  const elapsed = useCardTimer(presentation);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(
@@ -379,6 +383,16 @@ export function StudyScreen({ deckId }: { deckId: number }) {
       className={cn('flex flex-1 animate-fade-in flex-col', !revealed && 'cursor-pointer')}
     />
   ) : null;
+  // La stessa barra del tempo nelle due viste, sul bordo basso della barra in alto.
+  const timer =
+    card && state && !state.done ? (
+      <StudyTimer
+        cardElapsed={elapsed}
+        cardKey={presentation}
+        hidden={revealed}
+        targetSeconds={settings.cardTargetSeconds}
+      />
+    ) : null;
   // Gutter orizzontale della modalità lettura: il foglio e i pulsanti stanno sulla stessa colonna.
   const readingColumn = 'mx-auto w-full max-w-[112rem] px-[max(1rem,5vw)]';
 
@@ -387,7 +401,13 @@ export function StudyScreen({ deckId }: { deckId: number }) {
       {reading ? (
         <ReadingTopBar
           title={deckName}
-          center={state && !state.done ? <QueueCounts counts={state.counts} current={card?.queue} className="gap-4 text-sm" /> : null}
+          counts={state && !state.done ? <QueueCounts counts={state.counts} current={card?.queue} className="gap-3 text-sm" /> : null}
+          timer={timer}
+          exit={
+            <IconButton label="Esci dalla modalità lettura (Esc)" onClick={() => setReading(false)}>
+              <Minimize2 />
+            </IconButton>
+          }
           actions={
             <>
               {remoteBadge}
@@ -397,9 +417,6 @@ export function StudyScreen({ deckId }: { deckId: number }) {
                 <Undo2 />
               </IconButton>
               {cardMenu}
-              <IconButton label="Esci dalla modalità lettura (Esc)" onClick={() => setReading(false)}>
-                <Minimize2 />
-              </IconButton>
             </>
           }
         />
@@ -414,6 +431,7 @@ export function StudyScreen({ deckId }: { deckId: number }) {
           rightContent={
             <>
               {state && !state.done ? <QueueCounts counts={state.counts} current={card?.queue} className="mr-2 max-sm:hidden" /> : null}
+              {timer}
               {remoteBadge}
               {flagDot}
               <IconButton label="Modalità lettura (F)" onClick={toggleReading}>

@@ -136,17 +136,35 @@ export function useClock(): string {
   return time;
 }
 
-/** Striscia in alto: mazzo a sinistra, contatori al centro, ora e azioni a destra. */
-export function ReadingTopBar({ title, center, actions }: { title: string; center?: ReactNode; actions: ReactNode }) {
+/**
+ * Striscia in alto: il mazzo al centro della finestra (colonne laterali uguali); a sinistra
+ * l'uscita (al posto di «Mazzi»), i contatori e l'ora; a destra le azioni sulla carta. La
+ * barra del tempo (`timer`) corre sul bordo basso.
+ */
+export function ReadingTopBar({
+  title,
+  counts,
+  timer,
+  exit,
+  actions,
+}: {
+  title: string;
+  counts?: ReactNode;
+  timer?: ReactNode;
+  exit: ReactNode;
+  actions: ReactNode;
+}) {
   const time = useClock();
   return (
-    <header className="grid h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)]">
-      <span className="truncate text-sm text-muted-foreground">{title}</span>
-      <div className="flex justify-center">{center}</div>
-      <div className="flex items-center justify-end gap-1">
-        <span className="mr-2 font-mono text-sm tabular-nums text-muted-foreground max-sm:hidden">{time}</span>
-        {actions}
+    <header className="relative grid h-14 shrink-0 grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)]">
+      <div className="flex items-center gap-3">
+        {exit}
+        {counts}
+        <span className="font-mono text-sm tabular-nums text-muted-foreground/70 max-lg:hidden">{time}</span>
       </div>
+      <span className="min-w-0 truncate text-center text-sm font-medium">{title}</span>
+      <div className="flex items-center justify-end gap-1">{actions}</div>
+      {timer}
     </header>
   );
 }

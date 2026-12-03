@@ -5,14 +5,16 @@
  * su una carta e si torna dopo ore; quel tempo non è studio. Il backend lo
  * limita comunque al massimo del preset del mazzo, come Anki desktop.
  */
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 
-export function useCardTimer(cardId: number | null) {
+export function useCardTimer(cardId: string | number | null) {
   const start = useRef(performance.now());
   const hiddenSince = useRef<number | null>(null);
   const hiddenTotal = useRef(0);
 
-  useEffect(() => {
+  // Layout effect: si azzera prima che la pagina sia disegnata, così chi mostra il tempo
+  // (la barra dello studio) non vede mai, nemmeno per un fotogramma, quello della carta prima.
+  useLayoutEffect(() => {
     start.current = performance.now();
     hiddenTotal.current = 0;
     hiddenSince.current = document.hidden ? performance.now() : null;

@@ -14,7 +14,12 @@ export interface Settings {
   lastDeckId: number;
   /** Grandezza del testo nella modalità lettura dello studio (1 = come la vista normale). */
   readingScale: number;
+  /** Tempo obiettivo per carta nello studio, in secondi (0 = nessun obiettivo, solo cronometro). */
+  cardTargetSeconds: number;
 }
+
+export const CARD_TARGET_DEFAULT = 20;
+const clampCardTarget = (value: number) => Math.round(Math.min(600, Math.max(0, value)));
 
 export const READING_SCALE_MIN = 1;
 export const READING_SCALE_MAX = 3;
@@ -32,6 +37,7 @@ const defaults = (): Settings => ({
   lastNotetypeId: 0,
   lastDeckId: 0,
   readingScale: READING_SCALE_DEFAULT,
+  cardTargetSeconds: CARD_TARGET_DEFAULT,
 });
 
 function read(): Settings {
@@ -47,6 +53,10 @@ function read(): Settings {
         typeof raw.readingScale === 'number' && Number.isFinite(raw.readingScale)
           ? clampReadingScale(raw.readingScale)
           : base.readingScale,
+      cardTargetSeconds:
+        typeof raw.cardTargetSeconds === 'number' && Number.isFinite(raw.cardTargetSeconds)
+          ? clampCardTarget(raw.cardTargetSeconds)
+          : base.cardTargetSeconds,
     };
   } catch {
     return base;
@@ -85,6 +95,7 @@ export function getSettings(): Settings {
 export function updateSettings(patch: Partial<Settings>): void {
   current = { ...current, ...patch };
   current.readingScale = clampReadingScale(current.readingScale);
+  current.cardTargetSeconds = clampCardTarget(current.cardTargetSeconds);
   try {
     localStorage.setItem(KEY, JSON.stringify(current));
   } catch {

@@ -1,0 +1,191 @@
+2026-12-03 23:08:11,139 INFO    anki_studio: OAuth di /mcp non configurato (ANKI_MCP_OIDC_*): solo token Bearer
+2026-12-03 23:08:11,139 WARNING anki_studio: ANKI_DEV_LOGIN attivo: chiunque raggiunga l'API entra come "dev"
+2026-12-03 23:08:11,140 INFO    uvicorn.error: Started server process [110180]
+2026-12-03 23:08:11,140 INFO    uvicorn.error: Waiting for application startup.
+2026-12-03 23:08:11,150 INFO    anki_studio: Collezione aperta server=ankiweb logged_in=False
+2026-12-03 23:08:11,151 INFO    mcp.server.streamable_http_manager: StreamableHTTP session manager started
+2026-12-03 23:08:11,151 INFO    uvicorn.error: Application startup complete.
+2026-12-03 23:08:11,152 INFO    uvicorn.error: Uvicorn running on http://127.0.0.1:8010 (Press CTRL+C to quit)
+2026-12-03 23:08:16,509 INFO    anki_studio.access: GET /api/auth/me 401 method=GET path=/api/auth/me status=401 ms=49.3 client=127.0.0.1
+2026-12-03 23:08:16,518 INFO    anki_studio.access: GET /api/auth/me 401 method=GET path=/api/auth/me status=401 ms=1.6 client=127.0.0.1
+2026-12-03 23:08:16,537 INFO    anki_studio.access: GET /api/auth/login 303 method=GET path=/api/auth/login status=303 ms=3.3 client=127.0.0.1
+2026-12-03 23:08:16,860 INFO    anki_studio.access: GET /api/auth/me 200 method=GET path=/api/auth/me status=200 ms=3.5 client=127.0.0.1
+2026-12-03 23:08:16,867 INFO    anki_studio.access: GET /api/auth/me 200 method=GET path=/api/auth/me status=200 ms=2.9 client=127.0.0.1
+2026-12-03 23:08:16,910 INFO    uvicorn.error: 127.0.0.1:38180 - "WebSocket /api/remote?role=screen&screen_id=bd9af570-8eec-45d2-b605-396cac251333" [accepted]
+2026-12-03 23:08:16,910 INFO    uvicorn.error: connection open
+2026-12-03 23:08:16,912 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=14.9 client=127.0.0.1
+2026-12-03 23:08:16,914 INFO    anki_studio.access: GET /api/stats/today 200 method=GET path=/api/stats/today status=200 ms=13.8 client=127.0.0.1
+2026-12-03 23:08:16,933 INFO    uvicorn.error: 127.0.0.1:38198 - "WebSocket /api/remote?role=screen&screen_id=bd9af570-8eec-45d2-b605-396cac251333" [accepted]
+2026-12-03 23:08:16,933 INFO    uvicorn.error: connection open
+2026-12-03 23:08:16,934 INFO    anki_studio.access: GET /api/sync 200 method=GET path=/api/sync status=200 ms=8.0 client=127.0.0.1
+2026-12-03 23:08:16,937 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=7.2 client=127.0.0.1
+2026-12-03 23:08:16,941 INFO    anki_studio.access: GET /api/stats/today 200 method=GET path=/api/stats/today status=200 ms=9.8 client=127.0.0.1
+2026-12-03 23:08:16,943 INFO    anki_studio.access: GET /api/sync 200 method=GET path=/api/sync status=200 ms=4.0 client=127.0.0.1
+2026-12-03 23:08:19,641 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=5.5 client=127.0.0.1
+2026-12-03 23:08:19,652 INFO    anki_studio.access: GET /api/decks/1796335685189/study 200 method=GET path=/api/decks/1796335685189/study status=200 ms=17.7 client=127.0.0.1
+2026-12-03 23:08:19,653 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=8.4 client=127.0.0.1
+2026-12-03 23:08:19,659 INFO    anki_studio.access: GET /api/decks/1796335685189/study 200 method=GET path=/api/decks/1796335685189/study status=200 ms=4.5 client=127.0.0.1
+2026-12-03 23:08:19,769 INFO    anki_studio.access: GET /api/decks/1796335685189/options 200 method=GET path=/api/decks/1796335685189/options status=200 ms=3.6 client=127.0.0.1
+2026-12-03 23:08:40,006 INFO    anki_studio.access: POST /api/decks/1796335685189/study/answer 200 method=POST path=/api/decks/1796335685189/study/answer status=200 ms=13.1 client=127.0.0.1
+2026-12-03 23:08:40,007 INFO    anki_studio.access: POST /api/decks/1796335685189/study/answer 409 method=POST path=/api/decks/1796335685189/study/answer status=409 ms=12.5 client=127.0.0.1
+2026-12-03 23:08:40,037 INFO    anki_studio.access: GET /api/decks/1796335685189/study 200 method=GET path=/api/decks/1796335685189/study status=200 ms=4.8 client=127.0.0.1
+2026-12-03 23:09:17,480 INFO    anki_studio.access: GET /api/auth/me 401 method=GET path=/api/auth/me status=401 ms=2.2 client=100.98.232.39
+2026-12-03 23:09:17,491 INFO    anki_studio.access: GET /api/auth/me 401 method=GET path=/api/auth/me status=401 ms=2.5 client=100.98.232.39
+2026-12-03 23:09:17,518 INFO    anki_studio.access: GET /api/auth/login 303 method=GET path=/api/auth/login status=303 ms=3.4 client=100.98.232.39
+2026-12-03 23:09:17,962 INFO    anki_studio.access: GET /api/auth/me 200 method=GET path=/api/auth/me status=200 ms=3.4 client=100.98.232.39
+2026-12-03 23:09:17,970 INFO    anki_studio.access: GET /api/auth/me 200 method=GET path=/api/auth/me status=200 ms=2.4 client=100.98.232.39
+2026-12-03 23:09:18,011 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=8.9 client=100.98.232.39
+2026-12-03 23:09:18,012 INFO    anki_studio.access: GET /api/sync 200 method=GET path=/api/sync status=200 ms=6.5 client=100.98.232.39
+2026-12-03 23:09:18,013 INFO    anki_studio.access: GET /api/stats/today 200 method=GET path=/api/stats/today status=200 ms=9.2 client=100.98.232.39
+2026-12-03 23:09:18,018 INFO    uvicorn.error: 100.98.232.39:0 - "WebSocket /api/remote?role=screen&screen_id=a6af323c-47fe-464b-b257-3ec79ba1f32f" [accepted]
+2026-12-03 23:09:18,018 INFO    uvicorn.error: connection open
+2026-12-03 23:09:18,026 INFO    anki_studio.access: GET /api/sync 200 method=GET path=/api/sync status=200 ms=3.7 client=100.98.232.39
+2026-12-03 23:09:18,028 INFO    anki_studio.access: GET /api/stats/today 200 method=GET path=/api/stats/today status=200 ms=6.7 client=100.98.232.39
+2026-12-03 23:09:18,029 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=8.8 client=100.98.232.39
+2026-12-03 23:09:18,048 INFO    uvicorn.error: 100.98.232.39:0 - "WebSocket /api/remote?role=screen&screen_id=a6af323c-47fe-464b-b257-3ec79ba1f32f" [accepted]
+2026-12-03 23:09:18,048 INFO    uvicorn.error: connection open
+2026-12-03 23:09:23,247 INFO    uvicorn.error: 100.98.232.39:0 - "WebSocket /api/remote?role=remote" [accepted]
+2026-12-03 23:09:23,247 INFO    uvicorn.error: connection open
+2026-12-03 23:09:25,243 INFO    anki_studio.access: GET /api/stats/today 200 method=GET path=/api/stats/today status=200 ms=2.6 client=100.98.232.39
+2026-12-03 23:09:25,244 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=5.1 client=100.98.232.39
+2026-12-03 23:09:25,256 INFO    uvicorn.error: 100.98.232.39:0 - "WebSocket /api/remote?role=screen&screen_id=a6af323c-47fe-464b-b257-3ec79ba1f32f" [accepted]
+2026-12-03 23:09:25,256 INFO    uvicorn.error: connection open
+2026-12-03 23:09:25,258 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=5.6 client=100.98.232.39
+2026-12-03 23:09:25,259 INFO    anki_studio.access: GET /api/stats/today 200 method=GET path=/api/stats/today status=200 ms=5.3 client=100.98.232.39
+2026-12-03 23:09:27,816 INFO    anki_studio.access: GET /api/decks/1796335685240/study 200 method=GET path=/api/decks/1796335685240/study status=200 ms=11.9 client=100.98.232.39
+2026-12-03 23:09:27,818 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=11.9 client=100.98.232.39
+2026-12-03 23:09:27,827 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=2.9 client=100.98.232.39
+2026-12-03 23:09:27,829 INFO    anki_studio.access: GET /api/decks/1796335685240/study 200 method=GET path=/api/decks/1796335685240/study status=200 ms=5.4 client=100.98.232.39
+2026-12-03 23:09:30,948 INFO    anki_studio.access: GET /api/decks/1796335685240/options 200 method=GET path=/api/decks/1796335685240/options status=200 ms=3.4 client=100.98.232.39
+2026-12-03 23:11:15,157 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=5.1 client=100.98.232.39
+2026-12-03 23:11:15,160 INFO    anki_studio.access: GET /api/decks/1796335685240/study 200 method=GET path=/api/decks/1796335685240/study status=200 ms=9.8 client=100.98.232.39
+2026-12-03 23:11:15,168 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=5.4 client=100.98.232.39
+2026-12-03 23:11:15,171 INFO    anki_studio.access: GET /api/decks/1796335685240/study 200 method=GET path=/api/decks/1796335685240/study status=200 ms=5.2 client=100.98.232.39
+2026-12-03 23:11:15,217 INFO    anki_studio.access: GET /api/decks/1796335685240/study 200 method=GET path=/api/decks/1796335685240/study status=200 ms=4.9 client=100.98.232.39
+2026-12-03 23:11:15,219 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=8.1 client=100.98.232.39
+2026-12-03 23:11:24,290 INFO    anki_studio.access: GET /api/stats/today 200 method=GET path=/api/stats/today status=200 ms=3.5 client=100.98.232.39
+2026-12-03 23:11:24,291 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=6.4 client=100.98.232.39
+2026-12-03 23:11:24,301 INFO    anki_studio.access: GET /api/stats/today 200 method=GET path=/api/stats/today status=200 ms=5.0 client=100.98.232.39
+2026-12-03 23:11:24,303 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=5.6 client=100.98.232.39
+2026-12-03 23:11:25,713 INFO    anki_studio.access: GET /api/decks/1796335685240/study 200 method=GET path=/api/decks/1796335685240/study status=200 ms=7.7 client=100.98.232.39
+2026-12-03 23:11:25,714 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=7.1 client=100.98.232.39
+2026-12-03 23:11:25,725 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=4.8 client=100.98.232.39
+2026-12-03 23:11:25,727 INFO    anki_studio.access: GET /api/decks/1796335685240/study 200 method=GET path=/api/decks/1796335685240/study status=200 ms=6.3 client=100.98.232.39
+2026-12-03 23:11:50,774 INFO    anki_studio.access: GET /api/auth/me 200 method=GET path=/api/auth/me status=200 ms=3.4 client=127.0.0.1
+2026-12-03 23:11:50,781 INFO    anki_studio.access: GET /api/auth/me 200 method=GET path=/api/auth/me status=200 ms=2.8 client=127.0.0.1
+2026-12-03 23:11:50,826 INFO    uvicorn.error: 127.0.0.1:53222 - "WebSocket /api/remote?role=screen&screen_id=03581cf4-2e26-471e-9aae-189e02a869ec" [accepted]
+2026-12-03 23:11:50,826 INFO    uvicorn.error: connection open
+2026-12-03 23:11:50,835 INFO    anki_studio.access: GET /api/sync 200 method=GET path=/api/sync status=200 ms=4.0 client=127.0.0.1
+2026-12-03 23:11:50,838 INFO    anki_studio.access: GET /api/decks/1796335685189/study 200 method=GET path=/api/decks/1796335685189/study status=200 ms=17.6 client=127.0.0.1
+2026-12-03 23:11:50,840 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=18.7 client=127.0.0.1
+2026-12-03 23:11:50,847 INFO    uvicorn.error: 127.0.0.1:53256 - "WebSocket /api/remote?role=screen&screen_id=03581cf4-2e26-471e-9aae-189e02a869ec" [accepted]
+2026-12-03 23:11:50,847 INFO    uvicorn.error: connection open
+2026-12-03 23:11:50,852 INFO    anki_studio.access: GET /api/sync 200 method=GET path=/api/sync status=200 ms=11.3 client=127.0.0.1
+2026-12-03 23:11:50,856 INFO    anki_studio.access: GET /api/decks/1796335685189/study 200 method=GET path=/api/decks/1796335685189/study status=200 ms=11.0 client=127.0.0.1
+2026-12-03 23:11:50,858 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=9.8 client=127.0.0.1
+2026-12-03 23:11:57,212 INFO    anki_studio.access: GET /api/stats/today 200 method=GET path=/api/stats/today status=200 ms=2.9 client=127.0.0.1
+2026-12-03 23:11:57,224 INFO    anki_studio.access: GET /api/stats/today 200 method=GET path=/api/stats/today status=200 ms=4.0 client=127.0.0.1
+2026-12-03 23:12:04,148 INFO    anki_studio.access: GET /api/stats/today 200 method=GET path=/api/stats/today status=200 ms=5.0 client=100.98.232.39
+2026-12-03 23:12:04,149 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=6.5 client=100.98.232.39
+2026-12-03 23:12:04,159 INFO    anki_studio.access: GET /api/stats/today 200 method=GET path=/api/stats/today status=200 ms=3.1 client=100.98.232.39
+2026-12-03 23:12:04,160 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=3.3 client=100.98.232.39
+2026-12-03 23:12:24,404 INFO    anki_studio.access: GET /api/stats/today 200 method=GET path=/api/stats/today status=200 ms=3.1 client=100.98.232.39
+2026-12-03 23:12:24,406 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=6.0 client=100.98.232.39
+2026-12-03 23:12:25,863 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=4.4 client=100.98.232.39
+2026-12-03 23:12:25,873 INFO    anki_studio.access: GET /api/decks/1796335685188/study 200 method=GET path=/api/decks/1796335685188/study status=200 ms=13.7 client=100.98.232.39
+2026-12-03 23:12:25,874 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=4.9 client=100.98.232.39
+2026-12-03 23:12:25,882 INFO    anki_studio.access: GET /api/decks/1796335685188/study 200 method=GET path=/api/decks/1796335685188/study status=200 ms=4.2 client=100.98.232.39
+2026-12-03 23:13:32,279 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=5.5 client=100.98.232.39
+2026-12-03 23:13:32,281 INFO    anki_studio.access: GET /api/decks/1796335685188/study 200 method=GET path=/api/decks/1796335685188/study status=200 ms=6.5 client=100.98.232.39
+2026-12-03 23:13:42,609 INFO    anki_studio.access: GET /api/media/vivir.wav 206 method=GET path=/api/media/vivir.wav status=206 ms=24.0 client=100.98.232.39
+2026-12-03 23:13:48,933 INFO    anki_studio.access: GET /api/stats/today 200 method=GET path=/api/stats/today status=200 ms=6.5 client=100.98.232.39
+2026-12-03 23:13:48,934 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=6.2 client=100.98.232.39
+2026-12-03 23:13:48,946 INFO    anki_studio.access: GET /api/stats/today 200 method=GET path=/api/stats/today status=200 ms=5.9 client=100.98.232.39
+2026-12-03 23:13:48,948 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=6.1 client=100.98.232.39
+2026-12-03 23:13:52,829 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=5.0 client=100.98.232.39
+2026-12-03 23:13:52,836 INFO    anki_studio.access: GET /api/decks/1796335685239/study 200 method=GET path=/api/decks/1796335685239/study status=200 ms=13.6 client=100.98.232.39
+2026-12-03 23:13:52,838 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=4.1 client=100.98.232.39
+2026-12-03 23:13:52,844 INFO    anki_studio.access: GET /api/decks/1796335685239/study 200 method=GET path=/api/decks/1796335685239/study status=200 ms=3.4 client=100.98.232.39
+2026-12-03 23:14:11,848 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=4.8 client=127.0.0.1
+2026-12-03 23:14:11,856 INFO    anki_studio.access: GET /api/decks/1796335685189/study 200 method=GET path=/api/decks/1796335685189/study status=200 ms=13.6 client=127.0.0.1
+2026-12-03 23:14:11,858 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=5.2 client=127.0.0.1
+2026-12-03 23:14:11,865 INFO    anki_studio.access: GET /api/decks/1796335685189/study 200 method=GET path=/api/decks/1796335685189/study status=200 ms=4.3 client=127.0.0.1
+2026-12-03 23:15:07,218 INFO    anki_studio.access: GET /api/auth/me 200 method=GET path=/api/auth/me status=200 ms=2.3 client=100.98.232.39
+2026-12-03 23:15:07,225 INFO    anki_studio.access: GET /api/auth/me 200 method=GET path=/api/auth/me status=200 ms=2.4 client=100.98.232.39
+2026-12-03 23:15:07,270 INFO    anki_studio.access: GET /api/sync 200 method=GET path=/api/sync status=200 ms=5.2 client=100.98.232.39
+2026-12-03 23:15:07,273 INFO    anki_studio.access: GET /api/decks/1796335685239/study 200 method=GET path=/api/decks/1796335685239/study status=200 ms=11.1 client=100.98.232.39
+2026-12-03 23:15:07,274 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=10.0 client=100.98.232.39
+2026-12-03 23:15:07,283 INFO    uvicorn.error: 100.98.232.39:0 - "WebSocket /api/remote?role=screen&screen_id=7abc316e-7beb-42fa-9c76-e31f22905efb" [accepted]
+2026-12-03 23:15:07,283 INFO    uvicorn.error: connection open
+2026-12-03 23:15:07,287 INFO    anki_studio.access: GET /api/sync 200 method=GET path=/api/sync status=200 ms=8.5 client=100.98.232.39
+2026-12-03 23:15:07,290 INFO    anki_studio.access: GET /api/decks/1796335685239/study 200 method=GET path=/api/decks/1796335685239/study status=200 ms=8.9 client=100.98.232.39
+2026-12-03 23:15:07,292 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=9.5 client=100.98.232.39
+2026-12-03 23:15:48,484 INFO    anki_studio.access: GET /api/auth/me 200 method=GET path=/api/auth/me status=200 ms=2.3 client=100.98.232.39
+2026-12-03 23:15:48,489 INFO    anki_studio.access: GET /api/auth/me 200 method=GET path=/api/auth/me status=200 ms=1.8 client=100.98.232.39
+2026-12-03 23:15:48,524 INFO    anki_studio.access: GET /api/decks/1796335685239/study 200 method=GET path=/api/decks/1796335685239/study status=200 ms=7.2 client=100.98.232.39
+2026-12-03 23:15:48,527 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=8.0 client=100.98.232.39
+2026-12-03 23:15:48,528 INFO    anki_studio.access: GET /api/sync 200 method=GET path=/api/sync status=200 ms=6.6 client=100.98.232.39
+2026-12-03 23:15:48,542 INFO    anki_studio.access: GET /api/decks/1796335685239/study 200 method=GET path=/api/decks/1796335685239/study status=200 ms=4.9 client=100.98.232.39
+2026-12-03 23:15:48,546 INFO    uvicorn.error: 100.98.232.39:0 - "WebSocket /api/remote?role=screen&screen_id=88fb7451-79b6-4b39-b1bc-450885362ed4" [accepted]
+2026-12-03 23:15:48,546 INFO    uvicorn.error: connection open
+2026-12-03 23:15:48,550 INFO    anki_studio.access: GET /api/sync 200 method=GET path=/api/sync status=200 ms=6.2 client=100.98.232.39
+2026-12-03 23:15:48,551 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=7.8 client=100.98.232.39
+2026-12-03 23:16:59,412 INFO    anki_studio.access: GET /api/auth/me 200 method=GET path=/api/auth/me status=200 ms=2.1 client=100.98.232.39
+2026-12-03 23:16:59,418 INFO    anki_studio.access: GET /api/auth/me 200 method=GET path=/api/auth/me status=200 ms=2.2 client=100.98.232.39
+2026-12-03 23:16:59,449 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=6.7 client=100.98.232.39
+2026-12-03 23:16:59,450 INFO    anki_studio.access: GET /api/sync 200 method=GET path=/api/sync status=200 ms=6.3 client=100.98.232.39
+2026-12-03 23:16:59,453 INFO    anki_studio.access: GET /api/decks/1796335685239/study 200 method=GET path=/api/decks/1796335685239/study status=200 ms=8.9 client=100.98.232.39
+2026-12-03 23:16:59,467 INFO    uvicorn.error: 100.98.232.39:0 - "WebSocket /api/remote?role=screen&screen_id=7d590fda-005e-4a4e-bd3f-773099bef7e9" [accepted]
+2026-12-03 23:16:59,467 INFO    uvicorn.error: connection open
+2026-12-03 23:16:59,469 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=7.5 client=100.98.232.39
+2026-12-03 23:16:59,471 INFO    anki_studio.access: GET /api/sync 200 method=GET path=/api/sync status=200 ms=5.1 client=100.98.232.39
+2026-12-03 23:16:59,473 INFO    anki_studio.access: GET /api/decks/1796335685239/study 200 method=GET path=/api/decks/1796335685239/study status=200 ms=6.7 client=100.98.232.39
+2026-12-03 23:17:16,515 INFO    anki_studio.access: POST /api/decks/1796335685239/study/answer 200 method=POST path=/api/decks/1796335685239/study/answer status=200 ms=7.9 client=100.98.232.39
+2026-12-03 23:17:19,845 INFO    anki_studio.access: POST /api/decks/1796335685239/study/answer 200 method=POST path=/api/decks/1796335685239/study/answer status=200 ms=7.9 client=100.98.232.39
+2026-12-03 23:17:43,711 INFO    anki_studio.access: POST /api/decks/1796335685239/study/answer 200 method=POST path=/api/decks/1796335685239/study/answer status=200 ms=5.9 client=100.98.232.39
+2026-12-03 23:18:38,601 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=3.1 client=100.98.232.39
+2026-12-03 23:18:38,603 INFO    anki_studio.access: GET /api/decks/1796335685239/study 200 method=GET path=/api/decks/1796335685239/study status=200 ms=4.8 client=100.98.232.39
+2026-12-03 23:19:16,902 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=5.4 client=100.98.232.39
+2026-12-03 23:19:16,905 INFO    anki_studio.access: GET /api/decks/1796335685239/study 200 method=GET path=/api/decks/1796335685239/study status=200 ms=6.7 client=100.98.232.39
+2026-12-03 23:19:56,642 INFO    anki_studio.access: GET /api/auth/me 200 method=GET path=/api/auth/me status=200 ms=2.3 client=100.98.232.39
+2026-12-03 23:19:56,649 INFO    anki_studio.access: GET /api/auth/me 200 method=GET path=/api/auth/me status=200 ms=2.6 client=100.98.232.39
+2026-12-03 23:19:56,685 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=5.5 client=100.98.232.39
+2026-12-03 23:19:56,686 INFO    anki_studio.access: GET /api/sync 200 method=GET path=/api/sync status=200 ms=4.9 client=100.98.232.39
+2026-12-03 23:19:56,687 INFO    anki_studio.access: GET /api/stats/today 200 method=GET path=/api/stats/today status=200 ms=4.8 client=100.98.232.39
+2026-12-03 23:19:56,695 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=4.2 client=100.98.232.39
+2026-12-03 23:19:56,697 INFO    anki_studio.access: GET /api/sync 200 method=GET path=/api/sync status=200 ms=3.1 client=100.98.232.39
+2026-12-03 23:19:56,698 INFO    anki_studio.access: GET /api/stats/today 200 method=GET path=/api/stats/today status=200 ms=3.2 client=100.98.232.39
+2026-12-03 23:19:56,702 INFO    uvicorn.error: 100.98.232.39:0 - "WebSocket /api/remote?role=screen&screen_id=db84b5da-78cc-44fe-9cd5-333fb745ab98" [accepted]
+2026-12-03 23:19:56,703 INFO    uvicorn.error: connection open
+2026-12-03 23:19:59,064 INFO    anki_studio.access: GET /api/decks/1796335685240/study 200 method=GET path=/api/decks/1796335685240/study status=200 ms=8.0 client=100.98.232.39
+2026-12-03 23:19:59,065 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=8.1 client=100.98.232.39
+2026-12-03 23:19:59,073 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=2.1 client=100.98.232.39
+2026-12-03 23:19:59,074 INFO    anki_studio.access: GET /api/decks/1796335685240/study 200 method=GET path=/api/decks/1796335685240/study status=200 ms=4.5 client=100.98.232.39
+2026-12-03 23:21:20,904 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=3.3 client=100.98.232.39
+2026-12-03 23:21:20,905 INFO    anki_studio.access: GET /api/stats/today 200 method=GET path=/api/stats/today status=200 ms=3.9 client=100.98.232.39
+2026-12-03 23:21:20,912 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=4.2 client=100.98.232.39
+2026-12-03 23:21:20,913 INFO    anki_studio.access: GET /api/stats/today 200 method=GET path=/api/stats/today status=200 ms=3.5 client=100.98.232.39
+2026-12-03 23:21:24,498 INFO    anki_studio.access: GET /api/decks/1796335685205/study 200 method=GET path=/api/decks/1796335685205/study status=200 ms=7.6 client=100.98.232.39
+2026-12-03 23:21:24,499 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=6.7 client=100.98.232.39
+2026-12-03 23:21:24,506 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=3.2 client=100.98.232.39
+2026-12-03 23:21:24,509 INFO    anki_studio.access: GET /api/decks/1796335685205/study 200 method=GET path=/api/decks/1796335685205/study status=200 ms=4.9 client=100.98.232.39
+2026-12-03 23:21:34,083 INFO    anki_studio.access: GET /api/media/sole.png 200 method=GET path=/api/media/sole.png status=200 ms=3.9 client=100.98.232.39
+2026-12-03 23:21:34,084 INFO    anki_studio.access: GET /api/media/ding.wav 206 method=GET path=/api/media/ding.wav status=206 ms=3.1 client=100.98.232.39
+2026-12-03 23:21:36,186 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=5.1 client=100.98.232.39
+2026-12-03 23:21:36,188 INFO    anki_studio.access: GET /api/stats/today 200 method=GET path=/api/stats/today status=200 ms=4.6 client=100.98.232.39
+2026-12-03 23:21:36,195 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=4.0 client=100.98.232.39
+2026-12-03 23:21:36,196 INFO    anki_studio.access: GET /api/stats/today 200 method=GET path=/api/stats/today status=200 ms=4.3 client=100.98.232.39
+2026-12-03 23:21:45,257 INFO    anki_studio.access: GET /api/decks/1796335685251/study 200 method=GET path=/api/decks/1796335685251/study status=200 ms=9.2 client=100.98.232.39
+2026-12-03 23:21:45,258 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=4.1 client=100.98.232.39
+2026-12-03 23:21:45,268 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=5.3 client=100.98.232.39
+2026-12-03 23:21:45,270 INFO    anki_studio.access: GET /api/decks/1796335685251/study 200 method=GET path=/api/decks/1796335685251/study status=200 ms=5.8 client=100.98.232.39
+2026-12-03 23:22:50,373 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=5.9 client=100.98.232.39
+2026-12-03 23:22:50,375 INFO    anki_studio.access: GET /api/stats/today 200 method=GET path=/api/stats/today status=200 ms=5.5 client=100.98.232.39
+2026-12-03 23:22:50,382 INFO    anki_studio.access: GET /api/decks 200 method=GET path=/api/decks status=200 ms=3.9 client=100.98.232.39
+2026-12-03 23:22:50,382 INFO    anki_studio.access: GET /api/stats/today 200 method=GET path=/api/stats/today status=200 ms=2.4 client=100.98.232.39
+2026-12-03 23:24:41,843 INFO    uvicorn.error: Shutting down
+2026-12-03 23:24:41,944 INFO    uvicorn.error: Waiting for application shutdown.
+2026-12-03 23:24:41,944 INFO    mcp.server.streamable_http_manager: StreamableHTTP session manager shutting down
+2026-12-03 23:24:41,950 INFO    anki_studio: Collezione chiusa
+2026-12-03 23:24:41,950 INFO    uvicorn.error: Application shutdown complete.
+2026-12-03 23:24:41,950 INFO    uvicorn.error: Finished server process [110180]
