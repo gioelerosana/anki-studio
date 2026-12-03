@@ -200,6 +200,9 @@ async function start(): Promise<void> {
       callback({ requestHeaders: { ...details.requestHeaders, [DESKTOP_HEADER]: key } });
     },
   );
+  // Niente service worker nel desktop: quelli registrati dalle versioni precedenti servivano
+  // la home dalla cache, e dopo un aggiornamento il primo avvio mostrava ancora la build vecchia.
+  await session.defaultSession.clearStorageData({ storages: ['serviceworkers', 'cachestorage'] });
   createWindow();
 }
 

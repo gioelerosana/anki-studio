@@ -15,7 +15,9 @@ startAndroidApp();
 
 // PWA: solo nella build di produzione; in sviluppo /sw.js si autodistrugge (vite.config.ts).
 // Anche nell'app Android, che apre la PWA dal server: è il service worker a farla partire offline.
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+// Non nell'app desktop: la build è sul disco accanto al backend locale e una shell in cache
+// mostrerebbe la versione precedente al primo avvio dopo un aggiornamento del pacchetto.
+if (import.meta.env.PROD && 'serviceWorker' in navigator && !window.ankiDesktop) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch((err: unknown) => {
       console.warn('Service worker non registrato:', err);
