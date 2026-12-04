@@ -27,7 +27,6 @@ export function StudyTimer({ cardElapsed, cardKey, hidden, targetSeconds }: Stud
   // La larghezza la scrive un ciclo di requestAnimationFrame direttamente sull'elemento: fluida
   // a ogni fotogramma, senza ridisegnare React e senza transizioni CSS (che alla carta nuova
   // farebbero tornare indietro la barra e che «Riduci animazioni» spegnerebbe).
-  // Layout effect: parte prima del primo disegno, quando `useCardTimer` si è già azzerato.
   useLayoutEffect(() => {
     const bar = barRef.current;
     if (!visible || !bar) return;
@@ -42,7 +41,10 @@ export function StudyTimer({ cardElapsed, cardKey, hidden, targetSeconds }: Stud
       }
     };
     bar.classList.replace('bg-warning', 'bg-primary/60');
-    draw();
+    // Il layout effect del genitore azzera il cronometro dopo quello del figlio.
+    // Ripartiamo subito da zero e leggiamo il tempo dal primo frame dopo il commit.
+    bar.style.width = '0%';
+    frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
   }, [visible, cardKey, limitMs, cardElapsed]);
 

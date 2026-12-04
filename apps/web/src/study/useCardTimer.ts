@@ -12,8 +12,7 @@ export function useCardTimer(cardId: string | number | null) {
   const hiddenSince = useRef<number | null>(null);
   const hiddenTotal = useRef(0);
 
-  // Layout effect: si azzera prima che la pagina sia disegnata, così chi mostra il tempo
-  // (la barra dello studio) non vede mai, nemmeno per un fotogramma, quello della carta prima.
+  // Il cronometro deve essere pronto per il primo frame della nuova domanda.
   useLayoutEffect(() => {
     start.current = performance.now();
     hiddenTotal.current = 0;
