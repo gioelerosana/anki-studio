@@ -40,14 +40,12 @@ services:
             - ANKI_OIDC_ISSUER=https://auth.jshep.xyz/application/o/anki-studio/
             - ANKI_OIDC_CLIENT_ID=anki-studio
             - ANKI_OIDC_CLIENT_SECRET_FILE=/run/secrets/anki_oidc_client_secret
-            # Server MCP per gli agenti (/mcp, stesso processo). Il secondo provider
-            # (auth/blueprints/anki-studio-mcp.yaml) serve all'app Claude: il backend NON ha
-            # bisogno del suo client secret, verifica la firma dei JWT con il JWKS pubblico
-            # dell'issuer (uscita verso auth.jshep.xyz, già consentita). I token `ask_…` per
-            # Hermes e gli script non dipendono da Authentik. Per spegnere /mcp: false.
+            # Server MCP per gli agenti (/mcp, stesso processo). L'app Claude si collega con
+            # OAuth 2.1 e Anki Studio è il suo authorization server (/api/oauth/*): si registra da
+            # sola e l'utente consente l'accesso nella PWA, dopo il solito login con Authentik.
+            # Niente provider Authentik dedicato. I token `ask_…` (Hermes, script) restano.
+            # Per spegnere /mcp: ANKI_MCP_ENABLED=false; solo l'OAuth: ANKI_MCP_OAUTH=false.
             - ANKI_MCP_ENABLED=true
-            - ANKI_MCP_OIDC_ISSUER=https://auth.jshep.xyz/application/o/anki-studio-mcp/
-            - ANKI_MCP_OIDC_CLIENT_ID=anki-studio-mcp
             # Sync con AnkiWeb N secondi dopo una scrittura da agente (0 = spenta).
             - ANKI_SYNC_AFTER_WRITE_SECONDS=30
             # Sync automatica con AnkiWeb ogni N minuti, oltre a quella all'avvio e allo stop.
