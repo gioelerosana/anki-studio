@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import os
 import random
 import time
 from contextlib import AsyncExitStack, asynccontextmanager, suppress
@@ -19,7 +20,8 @@ from .logging_setup import register_secret, setup_logging
 from .devices import DeviceStore, PairingStore
 from .routers import auth, browse, decks, hub, media, notes, study, sync, tokens as tokens_router
 from .routers import devices as devices_router
-from .mcp_auth import protected_resource_metadata
+from .routers import oauth as oauth_router
+from .oauth import OAuthStore
 from .mcp_server import build_mcp
 from .oidc import OIDCClient
 from .remote import RemoteHub
@@ -214,10 +216,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.bridge = RemoteBridge(app.state.remote, settings.remote_bridge_path)
     app.state.tokens = TokenStore(settings.tokens_path)
     app.state.journal = Journal(settings.journal_path)
+    if settings.mcp_oauth_enabled:
+        app.state.oauth = OAuthStore(settings.oauth_path)
+        # registrazioni per IP (sono aperte: chiunque può registrare un client, serve il consenso
+        # per farne qualcosa) e codici o refresh token sbagliati al token endpoint
+        app.state.oauth_register_limiter = RateLimiter(30, 3600)
+        app.state.oauth_token_limiter = RateLimiter(30, 600)
+        # authorize è aperto a chiunque: tiene in memoria una richiesta per chiamata
+        app.state.oauth_authorize_limiter = RateLimiter(30, 600)
     if settings.anki_mcp_enabled:
         app.state.mcp = build_mcp(app, settings)
         if not settings.mcp_oauth_enabled:
-            log.info("OAuth di /mcp non configurato (ANKI_MCP_OIDC_*): solo token Bearer")
+            log.info("OAuth di /mcp spento (servono ANKI_PUBLIC_URL e il login della PWA): solo token Bearer")
+    if os.environ.get("ANKI_MCP_OIDC_ISSUER") or os.environ.get("ANKI_MCP_OIDC_CLIENT_ID"):
+        # l'OAuth di /mcp non passa più da un provider Authentik (app/oauth.py)
+        log.warning("ANKI_MCP_OIDC_* non servono più e sono ignorate: toglile dalla configurazione")
     if settings.anki_dev_login:
         log.warning("ANKI_DEV_LOGIN attivo: chiunque raggiunga l'API entra come \"dev\"")
 
@@ -314,13 +327,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.include_router(r, prefix="/api", dependencies=protected)
     mcp_app = getattr(app.state, "mcp", None)
     if mcp_app is not None:
-        # /mcp si autentica da sé (token Bearer o JWT di Authentik, app/mcp_auth.py): niente
+        # /mcp si autentica da sé (token Bearer o access token OAuth, app/mcp_auth.py): niente
         # cookie di sessione e niente CSRF. Due rotte esplicite, con e senza slash finale:
         # un Mount risponderebbe con un redirect 307, che Claude non segue
         for path in ("/mcp", "/mcp/"):
             app.router.routes.append(Route(path, mcp_app.asgi))
-        if settings.mcp_oauth_enabled:
-            _add_oauth_metadata(app, settings)
+    if settings.mcp_oauth_enabled:
+        # l'authorization server di /mcp (app/oauth.py): scoperta, registrazione, token
+        app.include_router(oauth_router.public_router)
+        app.include_router(oauth_router.router, prefix="/api", dependencies=protected)
     # login, callback e logout gestiscono da sé l'accesso; il WebSocket del telecomando
     # anche (require_auth vuole una Request HTTP): app/security.websocket_session
     app.include_router(auth.router, prefix="/api")
@@ -337,24 +352,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # quando nessuna rotta corrisponde, e un metodo sbagliato su una rotta API resta 405.
         app.router.default = web
     return app
-
-
-def _add_oauth_metadata(app: FastAPI, settings: Settings) -> None:
-    """RFC 9728: da qui Claude scopre l'authorization server. Pubblico, senza accesso. Due
-    percorsi: quello con il suffisso `/mcp` è quello che cerca Claude per la risorsa
-    `<url>/mcp`, quello senza è il fallback di alcuni client."""
-    headers = {
-        # sono dati pubblici e un client in un browser (es. MCP Inspector) può chiederli
-        "Access-Control-Allow-Origin": "*",
-        "Cross-Origin-Resource-Policy": "cross-origin",
-        "Cache-Control": "public, max-age=300",
-    }
-
-    def metadata():
-        return JSONResponse(protected_resource_metadata(settings), headers=headers)
-
-    for path in ("/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"):
-        app.add_api_route(path, metadata, methods=["GET"], include_in_schema=False)
 
 
 # avvio: uvicorn app.main:create_app --factory

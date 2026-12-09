@@ -294,9 +294,9 @@ _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 @dataclass(frozen=True)
 class Identity:
     """Chi sta chiamando. `session` e `admin` (il vecchio ANKI_API_TOKEN) possono tutto;
-    `token` (`ask_…`) è limitato da `scope` e dalla matrice qui sotto. `oauth` è l'app Claude
-    che entra su /mcp con un JWT di Authentik (app/mcp_auth.py): vale come un token `write`
-    e non esiste sulle rotte REST."""
+    `token` (`ask_…`) è limitato da `scope` e dalla matrice qui sotto. `oauth` è un client (l'app
+    Claude) che entra su /mcp con un access token emesso da app/oauth.py: vale come un token
+    `write` e non esiste sulle rotte REST."""
 
     kind: Literal["session", "admin", "token", "oauth"]
     name: str
@@ -395,7 +395,7 @@ def _forbidden_for_token() -> HTTPException:
 def match_bearer(request: HTTPConnection, token: str, settings: Settings) -> Identity | None:
     """L'identità di un token statico (`ANKI_API_TOKEN` o `ask_…`), o None. Non tocca il rate
     limit: chi chiama decide se un None è un tentativo sbagliato (vedi `_identify_bearer` e
-    app/mcp_auth.py, che prima di arrendersi prova anche i JWT)."""
+    app/mcp_auth.py)."""
     expected = settings.anki_api_token
     if expected is not None and secrets.compare_digest(token.encode(), expected.encode()):
         return Identity(kind="admin", name="Token dell'API")
@@ -578,7 +578,8 @@ _MEDIA_CSP = "default-src 'none'; img-src 'self' data:; media-src 'self'; style-
 
 
 def is_api_path(path: str) -> bool:
-    """Le risposte "da API" (JSON, mai la PWA): /api, il server MCP e i metadati OAuth."""
+    """Le risposte "da API" (JSON, mai la PWA): /api (anche l'OAuth di /mcp), il server MCP e i
+    metadati OAuth."""
     return (
         path == "/api"
         or path.startswith("/api/")

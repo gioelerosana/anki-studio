@@ -15,9 +15,6 @@ dependencies = [
     # nel lifespan dell'app che la ospita. Tetto alla 3: il prossimo salto maggiore si prova
     # prima, non si prende con un `pip install -U`.
     "mcp>=2.3,<3",
-    # verifica della firma dei JWT di Authentik per l'OAuth di /mcp (app/mcp_auth.py).
-    # Già richiesta da mcp, ma la usiamo direttamente: la dichiariamo noi.
-    "PyJWT[crypto]>=2.10.1,<3",
     # client WebSocket del ponte del telecomando dell'app desktop (app/remote_bridge.py).
     # Già portata da uvicorn[standard], ma la usiamo direttamente: la dichiariamo noi.
     "websockets>=14,<18",

@@ -128,7 +128,13 @@ def test_api_never_falls_back_to_pwa(web_client: TestClient):
     assert web_client.get("/api/decks").status_code == 401
 
 
-MCP_ISSUER = "https://auth.example.test/application/o/anki-studio-mcp/"
+# l'OAuth di /mcp vuole un login della PWA: con la PWA servita da qui è quello OIDC (il client
+# non fa rete all'avvio)
+OIDC = {
+    "anki_oidc_issuer": "https://auth.example.test/application/o/anki-studio/",
+    "anki_oidc_client_id": "anki",
+    "anki_oidc_client_secret": "segreto-di-prova",
+}
 
 
 def web_client_with(seeded, web_dir, **overrides):
@@ -140,11 +146,7 @@ def web_client_with(seeded, web_dir, **overrides):
 def test_mcp_and_well_known_never_fall_back_to_pwa(seeded, web_dir):
     """Un 200 HTML su /mcp o sui metadati OAuth farebbe ignorare a Claude il WWW-Authenticate:
     questi percorsi sono del backend, mai della PWA (come /api)."""
-    oauth = {
-        "anki_public_url": "https://anki.test",
-        "anki_mcp_oidc_issuer": MCP_ISSUER,
-        "anki_mcp_oidc_client_id": "anki-mcp",
-    }
+    oauth = {"anki_public_url": "https://anki.test", **OIDC}
     with web_client_with(seeded, web_dir, **oauth) as c:
         for path in ("/mcp", "/mcp/"):
             r = c.get(path, follow_redirects=False)
@@ -155,10 +157,17 @@ def test_mcp_and_well_known_never_fall_back_to_pwa(seeded, web_dir):
         for path in ("/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"):
             r = c.get(path)
             assert r.status_code == 200 and r.json()["resource"] == "https://anki.test/mcp", path
+        assert c.get("/.well-known/oauth-authorization-server").json()["issuer"] == "https://anki.test"
+        # l'authorize porta nella PWA con un redirect, mai la PWA al suo posto
+        r = c.get("/api/oauth/authorize", follow_redirects=False)
+        assert r.status_code == 302 and r.headers["location"].startswith("/?oauth#/authorize?")
+        # e `/?oauth` è la PWA (dalla rete anche con un service worker vecchio)
+        assert c.get("/?oauth").text == INDEX
         # il resto sotto questi prefissi è un 404 vero, non la PWA
-        for path in ("/mcp/altro", "/.well-known/oauth-authorization-server", "/.well-known/nonesiste"):
+        for path in ("/mcp/altro", "/.well-known/openid-configuration", "/.well-known/nonesiste", "/api/oauth/altro"):
             r = c.get(path)
             assert r.status_code == 404 and r.text != INDEX, path
+            assert r.headers["cache-control"] == "no-store", path
         # e le rotte vicine restano della PWA
         assert c.get("/mcpx").text == INDEX and c.get("/well-known/x").text == INDEX
 
@@ -171,6 +180,7 @@ def test_mcp_paths_are_404_not_pwa_when_disabled_or_without_oauth(seeded, web_di
     with web_client_with(seeded, web_dir) as c:  # MCP acceso ma senza OAuth
         assert c.get("/.well-known/oauth-protected-resource").status_code == 404
         assert c.get("/.well-known/oauth-protected-resource/mcp").text != INDEX
+        assert c.get("/api/oauth/authorize").status_code == 404
         r = c.post("/mcp", json={})
         assert r.status_code == 401 and r.headers["www-authenticate"] == "Bearer"
 
