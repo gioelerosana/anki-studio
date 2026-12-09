@@ -98,28 +98,32 @@ niente di distruttivo a disposizione.
 ### Autenticazione di `/mcp`
 
 1. **Bearer** `ask_…` (Hermes Agent, Claude Code, script): stessi token e stessi scope della REST.
-2. **OAuth con Authentik** (app Claude: web, desktop, mobile): un **secondo provider** Authentik,
-   confidenziale, con redirect `https://claude.ai/api/mcp/auth_callback`, PKCE S256, `offline_access`
-   e una chiave di firma (JWT firmati, quindi con JWKS). Niente Dynamic Client Registration: la DCR
-   di Authentik richiede già un token con uno scope dedicato e crea un provider per ogni
-   registrazione, quindi Claude usa il client pre-registrato (ID e secret nel dialogo del
-   connettore custom).
+2. **OAuth 2.1** (app Claude: web, desktop, mobile; anche Claude Code e MCP Inspector): Anki Studio
+   è l'**authorization server** del suo server MCP (`app/oauth.py`), come un server MCP qualunque.
+   Fino alla 26.4 passava da un secondo provider Authentik con client pre-registrato (ID e secret da
+   incollare nel connettore, niente DCR); decisione del proprietario: via Authentik da qui, che resta
+   solo il login della PWA.
    - `/mcp` senza credenziali risponde `401` con `WWW-Authenticate: Bearer resource_metadata="…"`.
    - `/.well-known/oauth-protected-resource[/mcp]` dichiara `resource = <ANKI_PUBLIC_URL>/mcp` e
-     `authorization_servers = [ANKI_MCP_OIDC_ISSUER]` (un solo elemento: Claude usa il primo).
-   - Il backend **verifica la firma del JWT** (JWKS dell'issuer, in cache), più `iss`, `aud`
-     (= `ANKI_MCP_OIDC_CLIENT_ID`), `exp` e gli utenti ammessi (`ANKI_OIDC_ALLOWED_USERS/_GROUPS`).
-     Diversamente dal login della PWA, qui la firma conta: il token arriva da un client esterno.
-   - Un utente autenticato via OAuth ha scope `write` e nome agente `claude`.
+     `authorization_servers = [<ANKI_PUBLIC_URL>]`; `/.well-known/oauth-authorization-server` gli
+     endpoint (`/api/oauth/register|authorize|token|revoke`: sotto `/api/`, che anche i service worker
+     vecchi della PWA lasciano alla rete).
+   - Registrazione dinamica (RFC 7591) aperta, solo client pubblici con PKCE S256. Il consenso è una
+     schermata della PWA (`#/authorize`), con la sessione di una persona: è lì che passa Authentik.
+   - Token opachi (`aso_` accesso 1 h, `asr_` refresh 90 giorni con rotazione e revoca al riuso), su
+     disco solo gli hash; ogni approvazione è un'**app collegata** revocabile da Impostazioni → Agenti.
+   - Un'app collegata ha scope `write` e come nome agente lo slug del nome del client (`Claude` →
+     `claude`, così ritrova le note di prima); `-app` (poi `-app-2`, …) in coda se un token `ask_…` ha già
+     quello slug.
+   Dettagli e scelte: `backend/README.md`, «Server MCP».
 3. Mai token nella query string.
 
-Variabili nuove: `ANKI_MCP_ENABLED` (default `true`), `ANKI_MCP_OIDC_ISSUER`,
-`ANKI_MCP_OIDC_CLIENT_ID`, `ANKI_SYNC_AFTER_WRITE_SECONDS`.
+Variabili: `ANKI_MCP_ENABLED` (default `true`), `ANKI_MCP_OAUTH` (default `true`; serve anche
+`ANKI_PUBLIC_URL`), `ANKI_SYNC_AFTER_WRITE_SECONDS`.
 
-Per l'app Claude `/mcp` e `auth.jshep.xyz` devono essere raggiungibili da internet (gli IP di
-Anthropic sono `160.79.104.0/21`), senza WAF o filtri geografici in mezzo, e discovery, registrazione
-e token endpoint hanno 10 secondi di tempo. Il deploy di prova su Tailscale basta per Hermes, non
-per l'app Claude.
+Per l'app Claude `/mcp`, `/api/oauth/*` e `/.well-known/oauth-*` devono essere raggiungibili da internet (gli IP di Anthropic sono
+`160.79.104.0/21`), senza WAF o filtri geografici in mezzo, e discovery, registrazione e token endpoint
+hanno 10 secondi di tempo. Il deploy di prova su Tailscale basta per Hermes, non per l'app Claude.
 
 ## PWA
 
@@ -128,17 +132,19 @@ per l'app Claude.
   cancella con conferma.
 - **Attività degli agenti**: le ultime operazioni (`GET /api/hub/operations`) con il loro riassunto e un
   tasto per annullarle (`POST …/undo`), che mostra cosa è stato saltato e perché.
-- **Impostazioni → Agenti**: token (crea → mostra una volta e copia, `scope`, revoca, ultimo uso) e come
-  collegare Claude e Hermes.
+- **Impostazioni → Agenti**: token (crea → mostra una volta e copia, `scope`, revoca, ultimo uso), app
+  collegate con OAuth (revoca) e come collegare Claude e Hermes.
+- **Collega un'app** (`#/authorize`): il consenso OAuth, con nome del client, host di ritorno e tag.
 
 ## Fasi
 
 - [x] **1. Backend REST per gli agenti** — `app/hub.py`, `routers/hub.py`, token con scope,
       sync dopo la scrittura, test.
 - [x] **2. PWA: Libreria, Attività, Agenti** — contro il contratto sopra.
-- [x] **3. Deploy e Authentik** (proposta pronta in `deploy/stack/`, da applicare a mano) — blueprint del secondo provider, Traefik per `/mcp` e
+- [x] **3. Deploy e Authentik** (proposta pronta in `deploy/stack/`, da applicare a mano) — blueprint del secondo provider (tolto con l’OAuth senza Authentik), Traefik per `/mcp` e
       `.well-known`, variabili, guide di collegamento per Claude e Hermes.
-- [x] **4. Server MCP + OAuth** — `app/mcp_server.py`, `app/mcp_auth.py`, verifica JWT, discovery, test.
+- [x] **4. Server MCP + OAuth** — `app/mcp_server.py`, `app/mcp_auth.py`, discovery, test. Poi (dicembre
+      2026) OAuth senza Authentik: `app/oauth.py`, `routers/oauth.py`, `#/authorize`, app collegate.
 - [x] **5. Media** — `POST /api/media` e `add_media`.
 - [x] **5b. Via le bozze, diario e annullamento** — decisione del proprietario (sotto): `app/journal.py`,
       `/api/hub/operations`, `list_operations` / `undo_operation`.
@@ -149,9 +155,7 @@ per l'app Claude.
 
 - **SDK**: `mcp>=2.3,<3` (2.3.0). La 2.x è la linea stabile (Production/Stable dalla 2.0, Python ≥ 3.10,
   provata con il 3.13 dell'immagine); `FastMCP` → `MCPServer`, e `app/main.py` entra in
-  `session_manager.run()` nel lifespan (un'app montata non esegue il suo). Tetto alla 3. PyJWT[crypto] è
-  dichiarata a parte (la porta già `mcp`). `requirements.lock` rigenerato: nessuna versione esistente
-  è cambiata, solo aggiunte.
+  `session_manager.run()` nel lifespan (un'app montata non esegue il suo). Tetto alla 3.
 - **Modalità**: `stateless_http=True` (niente sessioni: un riavvio non lascia client con un
   `Mcp-Session-Id` che dà 404), risposte SSE di default. Il server parla sia il protocollo 2025-11-25
   sia il 2026-07-28 (lo sceglie l'SDK). `/mcp` e `/mcp/` sono due rotte esplicite (un `Mount` darebbe
@@ -159,21 +163,14 @@ per l'app Claude.
 - **Auth fatta a mano**, non con il `TokenVerifier` dell'SDK: servono gli stessi scope, lo stesso
   rate limit e il challenge esatto richiesti da Claude. L'identità (`Identity`, kind `oauth`) arriva agli
   strumenti dalla richiesta HTTP corrente (`scope["state"]`), mai da una sessione.
-- **Chi è l'utente OAuth** (il `sub` di Authentik è opaco): `preferred_username`, poi `email`; le liste
-  `ANKI_OIDC_ALLOWED_USERS/_GROUPS` usano la stessa funzione del login della PWA (`oidc.authorize_claims`).
-  Se le liste sono impostate e i claim mancano → 403 con un messaggio chiaro; **niente userinfo endpoint**
-  (una chiamata di rete in più nel percorso della richiesta: basta aggiungere `profile`/`email` al
-  provider). Senza liste decide Authentik.
-- **JWT**: solo `RS256`/`ES256` (P-256), JWKS dall'URL della discovery, che deve stare sullo stesso
-  origin dell'issuer (https, niente redirect, timeout 5 s, 1 MB al massimo); cache 1 h, un `kid` nuovo
-  ricarica una volta al massimo al minuto, dopo un errore di rete si aspettano 10 s; con una cache
-  vecchia e l'issuer giù si continua con la vecchia. Issuer irraggiungibile e nessuna cache → 503.
-  Un utente non ammesso (firma valida) non conta come tentativo sbagliato, un JWT non valido sì.
+- **Chi è l'utente OAuth**: chi ha approvato il collegamento nella PWA (lo `username` della sessione),
+  salvato nel collegamento; l'agente è il nome del client. Niente JWT da verificare: i token li emette e
+  li riconosce lo stesso processo.
 - **Permessi**: ogni strumento chiama la stessa funzione della rotta REST e passa da `security.token_may`
   col percorso REST equivalente (`POST /media` è stato aggiunto alla matrice, solo write).
   `Identity.scoped` raggruppa token e OAuth; i tag riservati e `update_note` sulle sole note
-  proprie sono quindi gli stessi della REST. Un token `ask_` chiamato "claude" ha lo stesso `agent::claude`
-  dell'OAuth e quindi può modificarne le note: se è un problema, dai al token un altro nome.
+  proprie sono quindi gli stessi della REST. Un'app collegata non prende mai lo slug di un token `ask_…`
+  (diventa `<nome>-app`) e un token nuovo non prende quello di un'app collegata (409).
 - **Annotazioni**: `destructiveHint` solo su `update_note` (sovrascrive campi); `add_notes` è non
   distruttivo e idempotente (l'aggiornamento via `external_id` tocca solo la nota che l'agente ha creato).
 - **Media**: tetto 10 MB decodificati (il trasporto MCP ha il suo tetto a 15 MB perché il base64 pesa

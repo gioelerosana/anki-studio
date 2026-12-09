@@ -120,10 +120,12 @@ Lo stesso processo espone un server MCP su `/mcp`: gli agenti creano le flashcar
 collezione (note normali, subito attive) e poi viaggiano su AnkiWeb con la sync. Ogni loro operazione
 finisce in un diario e si può annullare dalla PWA (o dagli stessi agenti, con `undo_operation`), purché
 la nota non sia stata toccata o studiata nel frattempo. L'**app Claude**
-(web, desktop, mobile) si collega come connettore personalizzato con OAuth su Authentik (un
-secondo provider, `deploy/stack/auth/blueprints/anki-studio-mcp.yaml`); **Hermes Agent** e gli
-script usano un token `Bearer ask_…` creato nella PWA (Impostazioni → Agenti). Per l'app Claude
-`/mcp` e Authentik devono essere raggiungibili da internet, non solo da Tailscale. Passi,
+(web, desktop, mobile) si collega come connettore personalizzato con il solo URL
+`https://<host>/mcp`: Anki Studio è anche l'authorization server OAuth 2.1 del suo server MCP, il
+client si registra da solo e l'accesso lo consenti nella PWA (Impostazioni → Agenti → App collegate
+per revocarlo). **Hermes Agent** e gli script usano un token `Bearer ask_…` creato nella PWA
+(Impostazioni → Agenti). Per l'app Claude `/mcp` deve essere raggiungibile da internet, non solo da
+Tailscale. Passi,
 requisiti di rete e risoluzione dei problemi: [deploy/stack/README.md](deploy/stack/README.md#collegare-gli-agenti-claude-e-hermes).
 Il disegno è in [docs/PIANO-HUB.md](docs/PIANO-HUB.md).
 

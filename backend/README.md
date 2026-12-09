@@ -69,9 +69,8 @@ Tutto da variabili d'ambiente (o `.env`), vedi [`.env.example`](../.env.example)
 | `ANKI_PAIRING_ENABLED` | `true` | Consente nuovi collegamenti con un codice. Anche con `false` si possono vedere e revocare quelli esistenti |
 | `ANKI_DEV_LOGIN` | `false` | Solo sviluppo: login senza Authentik. Rifiutato insieme ad `ANKI_WEB_DIR` |
 | `ANKI_DESKTOP_KEY` | — | Solo l'app desktop (`apps/desktop`), che la genera a ogni avvio: accesso con l'header `X-Anki-Desktop-Key` al posto di Authentik. Rifiutata con `ANKI_OIDC_*` e `ANKI_DEV_LOGIN`; mai su un server |
-| `ANKI_MCP_ENABLED` | `true` | Server MCP su `/mcp` (e metadati OAuth). `false` = niente `/mcp` né `.well-known` (404) |
-| `ANKI_MCP_OIDC_ISSUER` | — | Issuer del SECONDO provider Authentik, quello per l'app Claude, es. `https://auth.jshep.xyz/application/o/anki-studio-mcp/` (solo `https`). Vuoto = niente OAuth su `/mcp`, restano i token Bearer |
-| `ANKI_MCP_OIDC_CLIENT_ID` | — | Client ID di quel provider: è il valore atteso nell'`aud` dei JWT (non l'URL della risorsa). Il backend **non** ha il client secret: lo usa Claude |
+| `ANKI_MCP_ENABLED` | `true` | Server MCP su `/mcp` (e il suo OAuth). `false` = niente `/mcp`, `/api/oauth` né `.well-known` (404) |
+| `ANKI_MCP_OAUTH` | `true` | Authorization server OAuth 2.1 di `/mcp` (`app/oauth.py`): si accende se ci sono anche `ANKI_PUBLIC_URL` (è l'issuer) e un login della PWA con cui approvare (OIDC, o `ANKI_DEV_LOGIN`). `false` = su `/mcp` solo token Bearer. Le vecchie `ANKI_MCP_OIDC_*` si ignorano (con un avviso nel log) |
 | `ANKI_API_TOKEN` / `_FILE` | — | Facoltativo, per script e test: `Authorization: Bearer` (min. 16 caratteri). È il token "amministratore": può tutto. La PWA non lo usa. I token per gli agenti si creano dalla PWA o da `/api/tokens` (vedi "Agenti, diario e token") |
 | `ANKI_WEB_DIR` | vuoto (`/srv/web` nel container) | Build della PWA da servire sulla stessa origine; vuoto = solo API |
 | `ANKI_STUDIO_VERSION` / `_REVISION` | `dev` / vuoto | Versione e commit, li imposta il Dockerfile; li riporta `/api/health` |
@@ -455,8 +454,11 @@ vietata ai token con scope finché non la si elenca lì):
 | move, `DELETE` note, `GET`/`DELETE` decks/{id}, tag in blocco, `/tokens`, sync login/logout/full, studio, statistiche, `GET` media, `auth/me` | sì | 403 | 403 | 403 |
 | WS `/api/remote` | `screen` e `remote` | no | no | **solo `screen`** |
 | `/mcp` | sì (`ANKI_API_TOKEN`) | sì | sì | 403 |
+| `/api/oauth/*` (consenso e app collegate) | solo la sessione di una persona (`ANKI_API_TOKEN`: 403) | 403 | 403 | 403 |
 
-Un token con scope risponde 403 con "Questo token non può fare questa operazione".
+Un token con scope risponde 403 con "Questo token non può fare questa operazione". Un'app collegata con
+OAuth (access token `aso_…`, "Server MCP" qui sotto) vale come un token `write`, ma solo su `/mcp`: sulla
+REST è un 401.
 
 **Creare note.** `POST /api/hub/notes/batch` (max 100 note, 422 oltre). Per ogni nota `deck` e
 `notetype` si danno per nome o per id; l'esito è per nota e un errore non ferma le altre:
@@ -587,32 +589,80 @@ stesso per tutti: uno strumento non permesso risponde con un errore che spiega c
 
 1. **Bearer `ask_…`** (Hermes, Claude Code, script) e il vecchio `ANKI_API_TOKEN`: stessi token, scope e
    limite ai tentativi sbagliati (429) della REST.
-2. **OAuth con Authentik** per l'app Claude, con un secondo provider (client confidenziale, redirect
-   `https://claude.ai/api/mcp/auth_callback`, PKCE S256, `offline_access`, chiave di firma). Il backend
-   riceve il JWT e ne **verifica la firma** con il JWKS dell'issuer (URL dal documento di discovery, in
-   cache 1 h; un `kid` sconosciuto ricarica il JWKS una volta, al massimo una al minuto): solo `RS256` ed
-   `ES256` (mai `none`, mai `HS*`), `iss`, `aud` (= `ANKI_MCP_OIDC_CLIENT_ID`), `exp`, `nbf`/`iat` con 60 s
-   di tolleranza, `typ` se presente (`JWT`, `at+jwt`). L'utente è `preferred_username` (il `sub` di
-   Authentik è opaco) o `email`; `ANKI_OIDC_ALLOWED_USERS/_GROUPS` si applicano come nel login della PWA.
-   Se le liste sono impostate e nel JWT mancano `preferred_username`, `email` e `groups` la risposta è un
-   **403** che lo dice (non si chiama lo userinfo endpoint: sarebbe una chiamata di rete in più sul
-   percorso della richiesta; aggiungi gli scope `profile`/`email` al provider). Il risultato è un'identità
-   `oauth`: scope `write`, agente `claude` (tag `agent::claude`).
-   I JWT non validi contano come tentativi sbagliati; se Authentik non è raggiungibile e non c'è cache la
-   risposta è **503** con `Retry-After`, non un 401.
+2. **OAuth 2.1** per l'app Claude e ogni client MCP che lo sa fare: Anki Studio è l'**authorization
+   server** di sé stesso (`app/oauth.py`, rotte in `app/routers/oauth.py`), come un server MCP qualunque.
+   Authentik resta il login della PWA e basta: niente provider dedicato, niente client ID e secret da
+   incollare. Il risultato è un'identità `oauth`: scope `write`, agente = slug del nome del client
+   (`Claude` → `agent::claude`; `-app`, poi `-app-2` e così via, in coda se c'è già un token `ask_…` con
+   quello slug, che altrimenti ne erediterebbe le note; e un token nuovo non può prendere il nome di
+   un'app collegata o appena approvata).
 
-Risposte: senza credenziali **401** con `WWW-Authenticate: Bearer resource_metadata="<ANKI_PUBLIC_URL>/.well-known/oauth-protected-resource/mcp", scope="openid profile email offline_access"`
-(più `error="invalid_token"` se il token c'era ma è sbagliato; senza OAuth configurato solo `Bearer`).
-Mai redirect, né con né senza slash finale. `GET /.well-known/oauth-protected-resource[/mcp]` (pubblico,
-**404** senza OAuth) restituisce `resource = <ANKI_PUBLIC_URL>/mcp` (esattamente l'URL da dare a Claude),
-`authorization_servers = [ANKI_MCP_OIDC_ISSUER]`, `scopes_supported`, `bearer_methods_supported: ["header"]`.
-`/mcp` e `/.well-known/*` non passano mai dal fallback della PWA (un 200 HTML farebbe ignorare a Claude il
-challenge). La protezione DNS-rebinding dell'SDK ammette l'host di `ANKI_PUBLIC_URL` e `localhost`
-(421 per gli altri; spenta se `ANKI_PUBLIC_URL` manca, in sviluppo: ogni richiesta ha comunque bisogno di un Bearer).
+Gli endpoint stanno sotto **`/api/oauth/`**: è il prefisso che ogni service worker della PWA, anche
+quelli installati prima dell'OAuth, lascia alla rete. Su `/oauth/authorize` un worker vecchio avrebbe
+risposto alla navigazione con la shell in cache e la richiesta dell'app sarebbe andata persa.
 
-**Collegarlo.** Hermes / Claude Code / script: URL `https://…/mcp` e header `Authorization: Bearer ask_…`.
-App Claude: connettore personalizzato con URL `<ANKI_PUBLIC_URL>/mcp` e, se serve, ID e secret del client
-del provider Authentik (niente Dynamic Client Registration).
+**Il flusso OAuth** (specifica MCP «Authorization», client pubblici con PKCE):
+
+1. `POST /mcp` senza token → **401** con `WWW-Authenticate: Bearer resource_metadata="<ANKI_PUBLIC_URL>/.well-known/oauth-protected-resource/mcp"`.
+2. `GET /.well-known/oauth-protected-resource[/mcp]` (RFC 9728): `resource = <ANKI_PUBLIC_URL>/mcp`,
+   `authorization_servers = [<ANKI_PUBLIC_URL>]`. `GET /.well-known/oauth-authorization-server`
+   (RFC 8414): endpoint, `S256`, `token_endpoint_auth_methods_supported: ["none"]`,
+   `authorization_response_iss_parameter_supported` (RFC 9207). Pubblici, con CORS.
+3. `POST /api/oauth/register` (RFC 7591, JSON): registrazione dinamica e aperta, solo client pubblici (la
+   risposta dice `none` qualunque metodo si chieda: nessun secret). `redirect_uris` https, oppure http
+   su `localhost`/`127.0.0.1`/`[::1]` (client nativi come Claude Code), senza frammento né credenziali.
+   Al massimo 50 client: i più vecchi senza collegamenti (né richieste o codici in corso) escono; quelli
+   mai approvati dopo un giorno. 30 registrazioni l'ora per IP; `grant_types` e `response_types`, se ci
+   sono, devono essere liste di stringhe.
+4. `GET /api/oauth/authorize` nel browser. Gli errori **non tornano mai al client**: la registrazione è
+   aperta, e rimandarli a un `redirect_uri` registrato da chiunque farebbe dell'endpoint un open redirect.
+   Si va alla PWA, `/?oauth#/authorize?error=…` (`invalid_client`, `invalid_redirect_uri`,
+   `invalid_request` per parametri ripetuti o `state` oltre 2000 caratteri, `unsupported_response_type`,
+   `invalid_pkce`, `invalid_target` per una `resource` diversa da `<url>/mcp`, `temporarily_unavailable`
+   con 100 richieste già in attesa, `slow_down` oltre 30 richieste ogni 10 minuti per IP). `scope` si
+   accetta e si ignora: il permesso è uno. Un `redirect_uri` loopback (`http://127.0.0.1:<porta>/…`)
+   vale con qualunque porta (RFC 8252 §7.3); gli altri si confrontano esatti.
+   Valida, la richiesta resta in memoria 10 minuti e il browser va alla PWA,
+   `/?oauth#/authorize?request=<id>` (`?oauth` fa caricare la shell dalla rete anche ai service worker
+   vecchi, che dalla cache servono solo `/` senza query; la PWA lo toglie dall'URL).
+5. Nella PWA (`AuthorizeScreen`, dopo il login normale se serve) l'utente vede nome del client, host di
+   ritorno e tag, e decide: `GET /api/oauth/requests/{id}`, `POST …/approve|reject`, solo con la sessione
+   di una persona (`require_owner_session`: niente token, niente TV, niente app desktop) e il controllo
+   d'origine di `require_auth`. La richiesta è monouso; la risposta è l'URL del client con `code`
+   (60 s, monouso) o `access_denied`, più `state` e `iss`. La PWA tiene l'id nella `sessionStorage`
+   della scheda fino alla decisione: se la sessione scade a metà, dopo il login si riprende da lì.
+6. `POST /api/oauth/token` (form): `authorization_code` con `code_verifier` (PKCE S256), stesso client e stesso
+   `redirect_uri`; il codice si brucia anche a un tentativo sbagliato, e un codice presentato di nuovo
+   dopo lo scambio (entro 10 minuti) **revoca il collegamento** che aveva aperto. Risponde con `aso_…`
+   (accesso, 1 ora) e `asr_…` (refresh, 90 giorni dall'ultimo rinnovo). `refresh_token` **ruota a ogni
+   uso**; il precedente vale ancora 2 minuti: una risposta persa, o due rinnovi partiti insieme, ottengono
+   un token "fratello" che vale insieme a quello già emesso, e il primo dei due che si usa chiude l'altro.
+   Fuori da quella finestra il riuso di un token ruotato (se ne ricordano gli ultimi 1000)
+   **revoca il collegamento** (furto o replay). Una `resource`, se c'è, deve essere `<url>/mcp` anche nel
+   rinnovo. Codici e refresh sbagliati: 30 ogni 10 minuti per IP, poi `429`.
+7. `POST /api/oauth/revoke` (RFC 7009): un refresh token chiude il collegamento, un access token solo sé
+   stesso; `200` anche per un token sconosciuto o di un altro `client_id` (se lo si passa), `400` senza
+   `token`. Dalla PWA: Impostazioni → Agenti → App collegate
+   (`GET /api/oauth/grants`, `DELETE /api/oauth/grants/{id}`).
+
+Su disco (`<data>/oauth.json`, 0600, scrittura atomica) ci sono client e collegamenti con gli **hash**
+SHA-256 dei token, mai il chiaro: un riavvio non scollega nessuno. Se la scrittura fallisce (disco
+pieno) la modifica non resta nemmeno in memoria: una revoca non riappare al riavvio e un token appena
+emesso non vale "fino al prossimo riavvio". Richieste in attesa e codici stanno in
+memoria. Gli access token `aso_…` **non passano dal limite ai tentativi sbagliati**, né per il conteggio
+né per il blocco: sono casuali a 256 bit, uno scaduto è normale (il client lo rinnova al 401) e gli IP di
+Claude sono pochi e condivisi; un blocco risponderebbe 429 dove il client aspetta il 401.
+
+Risposte di `/mcp`: senza credenziali **401** con il challenge del punto 1 (più `error="invalid_token"` se
+il token c'era ma è sbagliato o scaduto; senza OAuth solo `Bearer`). Mai redirect, né con né senza slash
+finale. `/mcp`, `/api/*` e `/.well-known/*` non passano mai dal fallback della PWA né dal service worker
+(un 200 HTML farebbe ignorare al client il challenge). La protezione DNS-rebinding dell'SDK ammette l'host
+di `ANKI_PUBLIC_URL` e `localhost` (421 per gli altri; spenta se `ANKI_PUBLIC_URL` manca, in sviluppo:
+ogni richiesta ha comunque bisogno di un Bearer).
+
+**Collegarlo.** Hermes / script: URL `https://…/mcp` e header `Authorization: Bearer ask_…`. App Claude,
+Claude Code, MCP Inspector: solo l'URL `<ANKI_PUBLIC_URL>/mcp`; il client si registra, apre il browser
+e l'utente consente nella PWA.
 
 ```bash
 H=(-H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream')
@@ -624,10 +674,9 @@ curl -sN localhost:8000/mcp "${H[@]}" -d '{"jsonrpc":"2.0","id":2,"method":"tool
 
 | Cosa vedi | Perché |
 |---|---|
-| `401` + `invalid_token` | Token sbagliato, revocato, JWT scaduto, `aud`/`iss` diversi, firma non valida o `kid` che il provider non pubblica |
-| `403` "Utente non ammesso" / "nel token mancano…" | `ANKI_OIDC_ALLOWED_USERS/_GROUPS` e claim del JWT (vedi sopra) |
-| `429` | Troppi Bearer sbagliati da quell'IP (stesso limite della REST, solo per chi manda un Bearer; un token revocato non conta) |
-| `503` Authentik non raggiungibile | Discovery o JWKS non scaricabili e nessuna cache |
+| `401` + `invalid_token` | Token sbagliato o revocato; access token OAuth scaduto (il client lo rinnova) o collegamento revocato dalla PWA |
+| `429` | Troppi Bearer sbagliati da quell'IP (stesso limite della REST, solo per chi manda un Bearer; un token revocato e gli access token OAuth non contano) |
+| `/#/authorize?error=invalid_client` nella PWA | Il client non è registrato (o è uscito dai 50): ricollegalo dall'app |
 | `421` / `403` Invalid Host / Origin | Host o `Origin` fuori da `ANKI_PUBLIC_URL`: controlla che Traefik non riscriva l'host |
 | `413` | Body oltre 15 MB (50 MB per il resto del backend) |
 | Errore dello strumento "occupata… riprova" | Collezione occupata (di solito una sync): equivale al 503 della REST |
@@ -650,9 +699,9 @@ Dopo un cambio in `pyproject.toml`:
 uv pip compile pyproject.toml --universal --generate-hashes --python-version 3.13 -o requirements.lock
 ```
 
-Le dipendenze del server MCP sono `mcp>=2.3,<3` (tetto alla 3: un salto maggiore si prova prima) e
-`PyJWT[crypto]` (firma dei JWT di Authentik); l'SDK porta con sé `httpx2`, `cryptography`, `jsonschema`
-e `sse-starlette`.
+La dipendenza del server MCP è `mcp>=2.3,<3` (tetto alla 3: un salto maggiore si prova prima); l'SDK
+porta con sé `httpx2`, `cryptography`, `PyJWT`, `jsonschema` e `sse-starlette`. L'OAuth di `/mcp` non ne
+aggiunge: token opachi e SHA-256 della libreria standard.
 
 ## Test
 
@@ -668,10 +717,11 @@ cookie manomessi, logout, login di sviluppo.
 `tests/test_mcp.py` copre il server MCP (elenco e annotazioni degli strumenti, permessi per scope,
 `update_note` solo sulle note proprie, errori chiari, collezione occupata, sync
 dopo la scrittura, un client dell'SDK su un uvicorn vero con entrambe le versioni del protocollo e la
-risposta in streaming); `tests/test_mcp_auth.py` l'accesso: 401 e metadati esatti, JWT con una coppia di
-chiavi RSA/EC generata nei test e un JWKS finto (valido, scaduto, `iss`/`aud` sbagliati, firma sbagliata,
-`alg=none`, HS256 firmato con la chiave pubblica, rotazione dei `kid`, claim e utenti ammessi), rate limit,
-cookie che non valgono, Host ammessi, niente redirect; `tests/test_media.py` i media. Nessun test fa rete.
+risposta in streaming); `tests/test_mcp_auth.py` l'accesso: 401 e challenge esatti, rate limit, cookie che
+non valgono, Host ammessi, niente redirect; `tests/test_oauth.py` l'authorization server: metadati,
+registrazione e `redirect_uri` ammessi, consenso solo dalla sessione di una persona, errori che non tornano
+a un client sconosciuto, PKCE, codice monouso, rotazione e riuso dei refresh token, revoca, riavvio, nome
+dell'agente; `tests/test_media.py` i media. Nessun test fa rete.
 
 `tests/test_hub.py` copre batch, idempotenza, tag riservati, anteprima, spostamenti e tag in blocco;
 `tests/test_journal.py` il diario e l'annullamento (registrazione e non registrazione, undo di note create,

@@ -165,7 +165,8 @@ e il suo «ok» sblocca i passi 3–6.
 - [x] Sicurezza: rate limit su token e login, header di sicurezza, log senza segreti, proxy headers
 - [x] Login OIDC con Authentik (Authorization Code + PKCE, sessione in cookie HttpOnly, CSRF)
 - [x] Healthcheck significativo, logging strutturato, backup automatici e del volume dati
-- [x] Hub per gli agenti: API di creazione in blocco (le note entrano subito, niente bozze) e token con scope, diario delle operazioni con annullamento (`/api/hub/operations`, tool MCP `list_operations`/`undo_operation`), server MCP su `/mcp` (Bearer e OAuth Authentik), media — [`docs/PIANO-HUB.md`](docs/PIANO-HUB.md)
+- [x] Hub per gli agenti: API di creazione in blocco (le note entrano subito, niente bozze) e token con scope, diario delle operazioni con annullamento (`/api/hub/operations`, tool MCP `list_operations`/`undo_operation`), server MCP su `/mcp` (Bearer e OAuth), media — [`docs/PIANO-HUB.md`](docs/PIANO-HUB.md)
+- [x] OAuth 2.1 di `/mcp` senza Authentik di mezzo: Anki Studio è l'authorization server (registrazione dinamica, consenso nella PWA, refresh con rotazione, app collegate revocabili) — `app/oauth.py`
 - [ ] Prima sync con l'account AnkiWeb vero (istruzioni in `backend/README.md`)
 - [ ] Caricamento di media dalla PWA (es. foto per una nota nuova)
 - [x] Modifica delle opzioni del mazzo dalla PWA (preset, limiti per mazzo e per oggi, passi, seppellimento: `PUT /api/decks/{id}/options`)
@@ -186,7 +187,7 @@ e il suo «ok» sblocca i passi 3–6.
 - [x] CI su GitHub Actions e pubblicazione su GHCR ai tag `vX.Y.Z`
 - [x] Proposta per lo stack (`deploy/stack/`) con script di auto-update controllato
 - [x] Repository GitHub, primo tag (`v26.0.1`, numerazione `vAA.V.M`) e package GHCR pubblico — README, "Pubblicazione"
-- [ ] Applicare nello stack il secondo provider Authentik (`deploy/stack/auth/blueprints/anki-studio-mcp.yaml`) e la route di `/mcp`, poi provare Claude e Hermes veri (`docs/PIANO-HUB.md`, fase 6)
+- [ ] Applicare nello stack la route di `/mcp` e `/api/oauth`, togliere il vecchio provider Authentik `anki-studio-mcp` (`deploy/stack/README.md`), poi provare Claude e Hermes veri (`docs/PIANO-HUB.md`, fase 6)
 - [ ] Integrazione nello stack e migrazione dei dati dal deploy di prova (`deploy/stack/README.md`)
 - [ ] Blueprint Authentik applicato (`deploy/stack/auth/blueprints/anki-studio-oidc.yaml`) e login
       provato sulla PWA installata su iPad

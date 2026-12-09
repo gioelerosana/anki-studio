@@ -494,6 +494,40 @@ class DeviceOut(BaseModel):
     last_used_at: int | None = None
 
 
+# ---- app collegate con OAuth al server MCP (app/oauth.py, routers/oauth.py) ---------------------
+
+
+class OAuthRequestInfo(BaseModel):
+    """Cosa vede l'utente prima di approvare un collegamento (#/authorize nella PWA)."""
+
+    # il nome lo dichiara il client alla registrazione: un'indicazione, non una garanzia
+    client_name: str | None = None
+    # dove torna il browser dopo la decisione: l'host è quello che conta, non il nome
+    redirect_uri: str
+    redirect_host: str
+    # tag delle note che creerà (`agent::<agent>`)
+    agent: str
+    expires_in: int
+
+
+class OAuthDecisionOut(BaseModel):
+    """L'URL del client a cui la PWA manda il browser (con `code` o `error`)."""
+
+    redirect_to: str
+
+
+class OAuthGrantOut(BaseModel):
+    """Un'app collegata (Impostazioni → Agenti)."""
+
+    id: str
+    client_name: str | None = None
+    agent: str
+    username: str | None = None
+    # secondi epoch
+    created_at: int
+    last_used_at: int | None = None
+
+
 # ---- hub: creazione da agenti, libreria, diario e annullamento, token (docs/PIANO-HUB.md) --------
 #
 # Contratto condiviso tra REST (app/routers/hub.py), server MCP (app/mcp_server.py) e PWA.

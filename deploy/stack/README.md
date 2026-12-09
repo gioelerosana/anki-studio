@@ -9,7 +9,6 @@ seguendo le regole dello stack (`AGENTS.md`, `docs/infrastructure/04-maintenance
 | `COMPOSE/compose.anki-studio.yml` | `COMPOSE/compose.anki-studio.yml` + una riga in `include:` di `compose.yml` |
 | `traefik/config/services/anki-studio.yml` | `traefik/config/anki-studio.yml` (la cartella di Traefik è piatta) |
 | `auth/blueprints/anki-studio-oidc.yaml` | `auth/blueprints/anki-studio-oidc.yaml` (provider e applicazione Authentik) |
-| `auth/blueprints/anki-studio-mcp.yaml` | `auth/blueprints/anki-studio-mcp.yaml` (secondo provider, per il connettore di Claude: [Collegare gli agenti](#collegare-gli-agenti-claude-e-hermes)) |
 | `scripts/update-anki-studio.sh` | `scripts/update-anki-studio.sh` (facoltativo, auto-update controllato) |
 
 Il Compose è già pinnato a `ghcr.io/gioelerosana/anki-studio:26.0.1@sha256:0f84ee26…` (release
@@ -172,115 +171,89 @@ permessi dell'utente:
 
 | Chi | Come si autentica | Cosa serve |
 |---|---|---|
-| **App Claude** (web, desktop, mobile) | OAuth con Authentik, secondo provider `anki-studio-mcp` | blueprint, client ID e secret incollati nel connettore |
-| **Hermes Agent**, Claude Code, script | `Authorization: Bearer ask_…` | un token creato nella PWA (Impostazioni → Agenti) |
+| **App Claude** (web, desktop, mobile), Claude Code, MCP Inspector | OAuth 2.1 con Anki Studio come authorization server | solo l'URL `https://anki.jshep.xyz/mcp`; consenti l'accesso nella PWA |
+| **Hermes Agent**, script | `Authorization: Bearer ask_…` | un token creato nella PWA (Impostazioni → Agenti) |
 
-Serve un'immagine di Anki Studio che includa il server MCP (versione indicata nelle note di
-release). Il Compose proposto ha già le variabili (`ANKI_MCP_*`, `ANKI_SYNC_AFTER_WRITE_SECONDS`),
-il router di Traefik per `/mcp` è in `traefik/config/services/anki-studio.yml`: dopo averli
-copiati, `docker compose up -d --no-deps anki-studio` ricrea il container.
+Authentik **non** è coinvolto nel collegamento degli agenti: resta il login della PWA, con cui
+approvi l'app nella schermata di consenso. Niente provider, client ID o secret da creare. Il
+Compose proposto ha già le variabili (`ANKI_MCP_ENABLED`, `ANKI_SYNC_AFTER_WRITE_SECONDS`;
+`ANKI_MCP_OAUTH` è `true` di default), il router di Traefik per `/mcp`, `/api/oauth/*` e
+`/.well-known/oauth-*` è in `traefik/config/services/anki-studio.yml`: dopo averli copiati,
+`docker compose up -d --no-deps anki-studio` ricrea il container.
 
-### A. Authentik: secondo provider per Claude
+### A. Dalla versione con il secondo provider Authentik
 
-```bash
-cd /home/ubuntu/stack
-cp …/deploy/stack/auth/blueprints/anki-studio-mcp.yaml auth/blueprints/
-docker exec authentik ak apply_blueprint /blueprints/custom/anki-studio-mcp.yaml   # DOPO anki-studio-oidc.yaml
-```
+Fino alla 26.4 l'app Claude passava da un secondo provider Authentik (`anki-studio-mcp`, client
+ID e secret incollati nel connettore). Per passare alla nuova versione:
 
-Crea provider e applicazione `anki-studio-mcp` (issuer
-`https://auth.jshep.xyz/application/o/anki-studio-mcp/`) e li lega alla stessa policy della PWA
-(`anki-studio-admins-only`: solo superuser e "authentik Admins"). I campi del blueprint sono
-stati controllati sullo schema dei blueprint di Authentik 2026.8.5.
+1. Togli `ANKI_MCP_OIDC_ISSUER` e `ANKI_MCP_OIDC_CLIENT_ID` da `COMPOSE/compose.anki-studio.yml`
+   (se restano si ignorano, con un avviso nel log) e copia il router di Traefik aggiornato.
+2. In Claude **rimuovi** il connettore Anki Studio e **aggiungilo di nuovo** con il solo URL
+   (passi in B): le impostazioni di autenticazione di un connettore non si cambiano dopo averlo
+   creato.
+3. Su Authentik elimina l'applicazione e il provider `anki-studio-mcp` (Admin → Applicazioni) e
+   togli `auth/blueprints/anki-studio-mcp.yaml` dallo stack, altrimenti un riavvio di Authentik
+   li ricrea. Il secret che tenevi nel password manager non serve più.
 
-- **Client ID e secret**: il client ID è `anki-studio-mcp`. Il secret lo genera Authentik alla
-  prima applicazione (come per la PWA, il blueprint non lo dichiara): leggilo da Admin →
-  Applicazioni → Provider → Anki Studio MCP → Modifica → Client Secret (da controllare nella UI
-  dove sta nella tua versione). Serve **solo a Claude**: il backend non lo usa e non va nel
-  Compose né in `.secrets/`; tienine una copia nel password manager.
-- **Niente registrazione dinamica (DCR)**: quella di Authentik richiede un token con lo scope
-  `goauthentik.io/oidc/dcr` e crea una nuova applicazione e un nuovo provider a *ogni*
-  registrazione. Per questo il client è pre-registrato e il discovery del provider non annuncia
-  nessun `registration_endpoint`: non aggiungere una configurazione DCR al provider.
-- **Firma**: il blueprint usa la chiave "authentik Self-signed Certificate" (RSA → RS256, con
-  JWKS pubblico in `…/anki-studio-mcp/jwks/`). Per usarne un'altra cambia `signing_key` nel
-  blueprint o, nella UI, Provider → Modifica → Signing Key. Senza chiave Authentik firmerebbe
-  con HS256 e il backend non potrebbe verificare niente. Se la chiave fosse una EC (ES256),
-  il backend deve accettarla: da controllare in Sistema → Certificati.
-- **Durata**: access token **15 minuti** (Claude lo rinnova 5 minuti prima della scadenza: con
-  5 minuti rinnoverebbe di continuo; un JWT non si revoca, scade), refresh token **90 giorni**
-  con rotazione solo negli ultimi 30 (la connessione sopravvive a settimane di inattività e
-  una risposta persa non la rompe).
-- **Claim**: il backend controlla utenti e gruppi con `preferred_username` e `groups`, che
-  Authentik mette nell'access token (`include_claims_in_id_token`) solo se lo scope `profile`
-  è stato richiesto: lo annuncia il backend nei metadati. `aud` è il client ID.
-- **Redirect URI**: solo `https://claude.ai/api/mcp/auth_callback`, `strict`, uguale per web,
-  desktop e mobile (la connessione parte dal cloud di Anthropic, non dal dispositivo).
+Le note già create da Claude restano `agent::claude`: l'app ricollegata si chiama ancora
+`claude` e le ritrova (a meno che esista un token `ask_…` chiamato «claude»: allora diventa
+`claude-app`, perché un'app non erediti le note di un token).
 
-### B. Rete: cosa deve poter raggiungere Claude
+Se hai già provato una build intermedia con gli endpoint su `/oauth/*`, rimuovi e riaggiungi il
+connettore anche lì: ora stanno sotto `/api/oauth/*` e Claude li rilegge dai metadati solo quando
+lo colleghi.
 
-Le richieste di Claude partono dall'infrastruttura di Anthropic (`160.79.104.0/21`), non dal
-tuo dispositivo: il server e Authentik devono essere raggiungibili da internet. Controllato
-sullo stack:
+### B. App Claude (web, desktop, mobile)
 
-- `anki.jshep.xyz` e `auth.jshep.xyz` hanno un record A pubblico (IPv4, non Tailscale né
-  privato: Claude rifiuta nomi che risolvono a indirizzi non pubblici e non usa IPv6). Il deploy
-  di prova su Tailscale basta per Hermes, **non** per l'app Claude.
-- Nessun WAF, CrowdSec, filtro geografico o `ipAllowList` nella configurazione di Traefik e dei
-  Compose davanti ai due host (il firewall del provider cloud e nftables in ingresso non si
-  vedono da qui: da controllare che la 443 sia aperta a tutta internet); il router
-  `anki-studio-router` non ha forward-auth né redirect di login, e quello di Authentik ha il
-  `loginRateLimit` solo sulle POST di `/api/v3/flows/executor/` (il login nel browser), non sul
-  token endpoint. Se aggiungi un filtro, lascia passare `160.79.104.0/21` su `/mcp`,
-  `/.well-known/` e su tutto `auth.jshep.xyz`.
-- `anki-studio-mcp-router` (in `traefik/config/services/anki-studio.yml`) serve `/mcp` e
-  `/.well-known/oauth-protected-resource` con la sola `securityHeaders`: niente `compress`
-  (le risposte SSE dello streamable HTTP non vanno ricompresse né trattenute) e niente rate
-  limit per IP, perché gli IP di Claude sono pochi e condivisi (i tentativi sbagliati li limita
-  il backend). Timeout dell'entrypoint: `writeTimeout 0` e `idleTimeout 360s`, sufficienti.
-- `/mcp` non deve reindirizzare: Claude perde l'header `Authorization` se il redirect cambia
-  host. Usa l'URL esatto `https://anki.jshep.xyz/mcp` (senza `/` finale).
-- Claude dà 10 secondi a discovery e token endpoint (30 ai refresh): `/mcp`, i metadati e
-  Authentik devono rispondere subito.
+1. In Claude: **Customize → Connectors → Add → Add custom connector** (a seconda della versione
+   dell'app: Impostazioni → Connettori → Aggiungi connettore personalizzato; su Team ed
+   Enterprise lo aggiunge un Owner da Organization settings → Connectors).
+2. Nome `Anki Studio`, URL `https://anki.jshep.xyz/mcp`. In *Advanced settings* lascia la
+   registrazione automatica: niente client ID né secret.
+3. **Add**, poi **Connect**: si apre Anki Studio (se serve, prima il login con Authentik) con la
+   schermata **«Collega un'app»**: controlla che l'indirizzo di ritorno sia `claude.ai` e premi
+   **Consenti**. Si torna in Claude. Il collegamento vale per web, desktop e mobile con lo stesso
+   account Claude.
+4. Gli strumenti si accendono per conversazione dal **+ → Connectors**. In Customize →
+   Connectors → Anki Studio puoi bloccare i singoli strumenti.
 
-Verifica da **fuori** (un'altra rete, non dal server; con il backend MCP in esecuzione):
+Le app collegate si vedono e si **revocano** dalla PWA, Impostazioni → Agenti → App collegate. Le
+note create da Claude hanno il tag `agent::claude` (la provenienza) e il loro diario è quello
+dell'agente `claude`. Claude Code si collega allo stesso modo (`claude mcp add --transport http
+anki https://anki.jshep.xyz/mcp`, poi `/mcp` → autentica): il consenso si apre nel browser.
+
+**Cosa deve poter raggiungere Claude.** Le richieste di Claude partono dall'infrastruttura di
+Anthropic (`160.79.104.0/21`), non dal tuo dispositivo: `anki.jshep.xyz` deve avere un record A
+pubblico (IPv4, non Tailscale né privato: Claude rifiuta nomi che risolvono a indirizzi non
+pubblici e non usa IPv6) e la 443 aperta a tutta internet. Il deploy di prova su Tailscale basta
+per Hermes, **non** per l'app Claude. Se aggiungi un filtro, lascia passare `160.79.104.0/21` su
+`/mcp`, `/api/oauth/` e `/.well-known/`. Il router `anki-studio-mcp-router` serve questi percorsi con la
+sola `securityHeaders`: niente `compress` (le risposte SSE non vanno ricompresse né trattenute) e
+niente rate limit per IP, perché gli IP di Claude sono pochi e condivisi (i tentativi sbagliati li
+limita il backend). `/mcp` non deve reindirizzare (Claude perde l'header `Authorization` se il
+redirect cambia host): usa l'URL esatto, senza `/` finale. Claude dà 10 secondi a discovery,
+registrazione e token endpoint.
+
+Verifica da **fuori** (un'altra rete, non dal server):
 
 ```bash
 # 401 con WWW-Authenticate (NON un 200 HTML né un redirect)
 curl -si https://anki.jshep.xyz/mcp -X POST -H 'content-type: application/json' \
   -H 'accept: application/json, text/event-stream' -d '{}' | sed -n '1p;/^www-authenticate/Ip'
-# metadati della risorsa: resource = https://anki.jshep.xyz/mcp, un solo authorization_servers
+# metadati: resource = https://anki.jshep.xyz/mcp, authorization_servers = [https://anki.jshep.xyz]
 curl -s https://anki.jshep.xyz/.well-known/oauth-protected-resource
-# discovery di Authentik: S256 presente, nessun registration_endpoint, offline_access tra gli scope
-curl -s https://auth.jshep.xyz/application/o/anki-studio-mcp/.well-known/openid-configuration \
-  | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['issuer'], d['code_challenge_methods_supported'], d['scopes_supported'], d.get('registration_endpoint'))"
-curl -s https://auth.jshep.xyz/application/o/anki-studio-mcp/jwks/ | head -c 200      # {"keys":[{"kty":"RSA",…
+# authorization server: endpoint /api/oauth/*, S256, registration_endpoint presente
+curl -s https://anki.jshep.xyz/.well-known/oauth-authorization-server
+# registrazione dinamica: 201 con un client_id (il client resta finché non lo usi, poi si dimentica)
+curl -s https://anki.jshep.xyz/api/oauth/register -H 'content-type: application/json' \
+  -d '{"client_name":"prova","redirect_uris":["https://claude.ai/api/mcp/auth_callback"]}'
 # con un token ask_…: initialize risponde, e lo stream non resta bufferizzato dal proxy
 curl -sN https://anki.jshep.xyz/mcp -H 'Authorization: Bearer ask_…' -H 'content-type: application/json' \
   -H 'accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"0"}}}'
 ```
 
-### C. App Claude (web, desktop, mobile)
-
-1. In Claude: **Customize → Connectors → Add → Add custom connector** (a seconda della versione
-   dell'app: Impostazioni → Connettori → Aggiungi connettore personalizzato; su Team ed
-   Enterprise lo aggiunge un Owner da Organization settings → Connectors).
-2. Nome `Anki Studio`, URL `https://anki.jshep.xyz/mcp`.
-3. In **Advanced settings** (o nel secondo passaggio del dialogo): *Authentication* → *Sign in now*;
-   *OAuth client* → **Use your own OAuth client**; **client ID** `anki-studio-mcp` e **client
-   secret** del passo A. Non scegliere "Register automatically" né "Use Claude's published
-   identity": Authentik non supporta nessuno dei due.
-4. **Add**, poi **Connect**: si apre Authentik (login con MFA/passkey, `smart-login-flow`) e si
-   torna in Claude. Il collegamento vale per web, desktop e mobile con lo stesso account Claude.
-5. Gli strumenti si accendono per conversazione dal **+ → Connectors**. In Customize →
-   Connectors → Anki Studio puoi bloccare i singoli strumenti.
-
-Le impostazioni di autenticazione non si cambiano dopo averlo aggiunto: se ruoti il secret su
-Authentik, rimuovi il connettore e aggiungilo di nuovo. Le note create da Claude hanno il tag
-`agent::claude` (la provenienza) e il loro diario è quello dell'agente `claude`.
-
-### D. Hermes Agent (e altri client con Bearer)
+### C. Hermes Agent (e altri client con Bearer)
 
 1. Nella PWA: **Impostazioni → Agenti**, crea un token (nome `hermes`, scope `write`). Il token `ask_…` si vede una volta sola: copialo subito.
 2. Nella configurazione di Hermes (`~/.hermes/config.yaml`, nel container di myserv
@@ -312,24 +285,24 @@ indirizzi privati (`untrusted_fetchers_v4`), quindi niente `http://anki-studio:8
 stesso vale per Claude Code e gli script: `Authorization: Bearer ask_…` e mai il token
 nella query string.
 
-### E. Risoluzione dei problemi
+### D. Risoluzione dei problemi
 
 | Sintomo | Cosa controllare |
 |---|---|
-| **«Couldn't reach the MCP server»** (Claude) | Non vuol dire sempre "rete": è la stessa frase per più cause. In ordine: il nome risolve a un IPv4 pubblico (`getent ahostsv4 anki.jshep.xyz` da fuori); `/mcp` risponde `401` con `WWW-Authenticate: Bearer resource_metadata=…` e non `200` (una pagina HTML = la PWA sta rispondendo al posto del server MCP: immagine senza MCP o `ANKI_MCP_ENABLED=false`) né un redirect; `/.well-known/oauth-protected-resource` risponde `200` con `resource` uguale all'URL scritto in Claude; la discovery di Authentik risponde; nessun filtro blocca `160.79.104.0/21` (cerca 403/429 in `traefik/logs/access.log` durante il tentativo). Il server non vede richieste di Claude e Authentik non vede niente: è un problema di discovery o di rete. |
-| **«Authorization with the MCP server failed»** | Client ID o secret sbagliati (rimuovi e riaggiungi il connettore); redirect URI diversa da `https://claude.ai/api/mcp/auth_callback`; utente non ammesso dalla policy (Authentik → Eventi) o da `ANKI_OIDC_ALLOWED_USERS/_GROUPS`; `ANKI_MCP_OIDC_ISSUER` diverso dall'issuer reale (barra finale compresa) o `ANKI_MCP_OIDC_CLIENT_ID` diverso dal client ID (`aud`); token endpoint oltre 10 secondi. Nell'URL dell'errore c'è un `ofid_…`: ti serve per segnalarlo ad Anthropic. |
-| **Il connettore funziona poi smette** | Il refresh token è scaduto (90 giorni) o revocato in Authentik, oppure hai ruotato il secret: ricollega. Un access token revocato o scaduto vale al massimo 15 minuti. |
+| **«Couldn't reach the MCP server»** (Claude) | Non vuol dire sempre "rete": è la stessa frase per più cause. In ordine: il nome risolve a un IPv4 pubblico (`getent ahostsv4 anki.jshep.xyz` da fuori); `/mcp` risponde `401` con `WWW-Authenticate: Bearer resource_metadata=…` e non `200` (una pagina HTML = la PWA sta rispondendo al posto del server MCP: immagine senza MCP o `ANKI_MCP_ENABLED=false`) né un redirect; `/.well-known/oauth-protected-resource` e `/.well-known/oauth-authorization-server` rispondono `200` (un `404` = OAuth spento: manca `ANKI_PUBLIC_URL` o `ANKI_MCP_OAUTH=false`); nessun filtro blocca `160.79.104.0/21` (cerca 403/429 in `traefik/logs/access.log` durante il tentativo). |
+| **«Authorization with the MCP server failed»** | Hai premuto «Rifiuta», o la richiesta è scaduta (10 minuti) prima del consenso: riprova **Connect**. La schermata di Anki Studio dice «L'app non è registrata»: il connettore era stato creato con il vecchio provider Authentik (client ID e secret) → rimuovilo e aggiungilo di nuovo con il solo URL. Nell'URL dell'errore di Claude c'è un `ofid_…`: ti serve per segnalarlo ad Anthropic. |
+| **Il connettore funziona poi smette** | Hai revocato l'app dalla PWA, il refresh token è scaduto (90 giorni senza usarla) oppure un refresh token già usato è stato presentato di nuovo (il backend chiude il collegamento: lo dice il log con «Refresh token riusato»). Ricollega da Claude. |
 | **`401` da Hermes o da uno script** | Header senza `Bearer `, token copiato male, token **revocato** nella PWA (Impostazioni → Agenti), oppure URL con redirect. Dopo troppi tentativi sbagliati il backend risponde `429`: aspetta. Dopo aver cambiato il token, `/reload-mcp`. |
 | **`403`** | Il token ha scope `read`, o prova a modificare una nota che non porta il suo tag `agent::<nome>`. |
 | **«Unexpected error while invoking tool»** | Il connettore è collegato ma lo strumento ha fallito: `docker logs anki-studio --tail 50` (log JSON, senza segreti). |
 | **Le carte create non compaiono su un altro dispositivo** | Le carte entrano subito nello studio qui; sugli altri dispositivi arrivano con la sync con AnkiWeb, che parte entro `ANKI_SYNC_AFTER_WRITE_SECONDS` (30 s; `0` la spegne). Controlla `GET /api/sync` (AnkiWeb collegato? conflitto?). |
 | **L'agente ha sbagliato qualcosa** | Annulla l'operazione dalla PWA (attività degli agenti) o chiedi all'agente `list_operations` e `undo_operation`. Le note che hai modificato o studiato dopo vengono saltate (con il motivo) e l'operazione resta «parziale». Non annulla i media caricati né la sync. |
 
-### F. Sicurezza
+### E. Sicurezza
 
-- I token `ask_…` e l'accesso OAuth sono **dell'utente**: chi li ha scrive nella tua
-  collezione. Un token ha nome e scope, si vede l'ultimo uso e si revoca dalla PWA. Per Claude
-  con OAuth lo scope è `write`.
+- I token `ask_…` e le app collegate con OAuth sono **dell'utente**: chi li ha scrive nella tua
+  collezione. Un token ha nome e scope, si vede l'ultimo uso e si revoca dalla PWA; un'app
+  collegata ha scope `write` e si revoca da Impostazioni → Agenti → App collegate.
 - Gli agenti **non hanno strumenti distruttivi**: niente cancellazione di note, sync completa o
   modifica dei tipi di nota. Cancellare è un gesto tuo nella PWA, con conferma (regola 1 di
   `AGENTS.md`). L'unica eccezione è `undo_operation`, che annulla solo ciò che l'agente stesso ha
@@ -338,8 +311,12 @@ nella query string.
 - Il testo che un agente legge dalla collezione (`search_notes`, `get_note`) è dato non fidato
   (può contenere istruzioni): in Claude non scegliere "Always allow" se non ti fidi, e blocca
   gli strumenti che non ti servono.
-- Il JWT di Authentik vale per un solo client (`aud`): il login della PWA non apre `/mcp`.
-  Il client secret del connettore sta solo su Authentik e in Claude, mai nel container.
+- La registrazione dei client è aperta (è così che Claude si collega da solo), ma un client
+  registrato non può niente finché non lo approvi tu nella PWA. Nella schermata di consenso
+  conta l'**indirizzo di ritorno**, non il nome (che lo sceglie l'app): consenti solo se hai
+  appena premuto tu «Connect» e l'indirizzo è quello che ti aspetti (`claude.ai` per Claude).
+- Sul disco (`oauth.json` nel volume dati, 0600) ci sono solo gli hash dei token. Il cookie di
+  sessione della PWA non apre `/mcp`, e un access token OAuth non apre la REST.
 - Ogni nota creata da un agente porta il tag `agent::<nome>`: nella Libreria della PWA vedi cosa
   ha scritto chi.
 

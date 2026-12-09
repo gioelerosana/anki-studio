@@ -1,7 +1,7 @@
 /*
- * Impostazioni > Agenti: i token con cui Claude, Hermes Agent o uno script scrivono nella
- * collezione (docs/PIANO-HUB.md), le loro attività recenti con «Annulla» (ActivityList) e le
- * istruzioni per collegarli.
+ * Impostazioni > Agenti: i token con cui Hermes Agent o uno script scrivono nella collezione
+ * (docs/PIANO-HUB.md), le app collegate con OAuth come Claude (ConnectedApps), le loro attività
+ * recenti con «Annulla» (ActivityList) e le istruzioni per collegarli.
  *
  * Il token in chiaro esiste solo nella risposta alla creazione: lo si mostra una volta,
  * nel riquadro del dialog, e sta in uno stato locale che sparisce alla chiusura. Non va
@@ -22,6 +22,7 @@ import { copyText } from '../app/text';
 import { useToast } from '../app/toasts';
 import { Group } from '../components/SettingsParts';
 import { ActivityList } from './ActivityList';
+import { ConnectedApps } from './ConnectedApps';
 import { ConfirmDialog } from '../hub/ConfirmDialog';
 import { ErrorBanner, describeError } from '../hub/errors';
 
@@ -117,7 +118,7 @@ export function AgentsSection() {
           )
         ) : tokens.length === 0 ? (
           <p className="px-4 py-4 text-xs text-muted-foreground">
-            Nessun agente collegato. Crea un token per far scrivere carte a Claude, a Hermes Agent o a uno script: le sue carte entrano subito nella collezione, e ogni operazione si può annullare dalle attività recenti.
+            Nessun token. Crea un token per far scrivere carte a Hermes Agent o a uno script (l’app Claude non ne ha bisogno: si collega da sola, vedi sotto). Le carte entrano subito nella collezione, e ogni operazione si può annullare dalle attività recenti.
           </p>
         ) : (
           <ul className="divide-y">
@@ -127,6 +128,8 @@ export function AgentsSection() {
           </ul>
         )}
       </Group>
+
+      <ConnectedApps />
 
       <Group title="Attività recenti">
         <ActivityList />
@@ -145,11 +148,11 @@ export function AgentsSection() {
         <div className="flex flex-col gap-3 p-4">
           <ol className="list-decimal space-y-1 pl-5 text-xs text-muted-foreground">
             <li>Nell’app Claude apri le impostazioni dei connettori e scegli «Aggiungi connettore personalizzato».</li>
-            <li>Come URL del server incolla l’indirizzo qui sotto.</li>
-            <li>Quando richiesto, accedi con Authentik: l’accesso passa da lì, senza token.</li>
+            <li>Come URL del server incolla l’indirizzo qui sotto. Nient’altro: niente client ID né secret.</li>
+            <li>Premi «Connetti»: si apre Anki Studio, che ti chiede di consentire l’accesso.</li>
           </ol>
           <CodeBlock label="URL del server MCP" code={`${origin}/mcp`} />
-          <p className="text-2xs text-muted-foreground">Le note create dall’app Claude entrano subito nella collezione, con il tag agent::claude. Ogni operazione compare nelle attività recenti, da cui si può annullare.</p>
+          <p className="text-2xs text-muted-foreground">Lo stesso indirizzo vale per ogni client MCP che sa fare OAuth (Claude Code, MCP Inspector). Le note create dall’app Claude entrano subito nella collezione, con il tag agent::claude. Ogni operazione compare nelle attività recenti, da cui si può annullare; l’app si scollega da «App collegate».</p>
         </div>
       </Group>
 

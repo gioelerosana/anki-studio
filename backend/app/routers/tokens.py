@@ -4,7 +4,7 @@ vecchio ANKI_API_TOKEN): i token con scope non vedono queste rotte, vedi `app/se
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from ..schemas import TokenCreated, TokenIn, TokenOut, TokenUpdate
-from ..tokens import StoredToken, TokenError, TokenNameTaken, TokenStore
+from ..tokens import StoredToken, TokenError, TokenNameTaken, TokenStore, agent_slug
 
 router = APIRouter(prefix="/tokens", tags=["tokens"])
 
@@ -29,8 +29,14 @@ def list_tokens(store: TokenStore = Depends(get_store)):
 
 
 @router.post("", response_model=TokenCreated, status_code=201)
-def create_token(body: TokenIn, store: TokenStore = Depends(get_store)):
+def create_token(body: TokenIn, request: Request, store: TokenStore = Depends(get_store)):
     """Il token in chiaro è nella risposta e solo qui: sul server resta l'hash."""
+    oauth = getattr(request.app.state, "oauth", None)
+    if oauth is not None and agent_slug(body.name) in oauth.agents():
+        # lo slug è la provenienza: un token non eredita le note di un'app collegata con OAuth
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, f"«{agent_slug(body.name)}» è il nome di un'app collegata: scegline un altro"
+        )
     try:
         token, plain = store.create(body.name, body.scope)
     except TokenNameTaken as e:

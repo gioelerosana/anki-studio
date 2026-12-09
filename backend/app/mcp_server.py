@@ -38,7 +38,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from . import hub
 from .collection import CollectionBusy
 from .config import Settings
-from .mcp_auth import McpAuth, OAuthVerifier
+from .mcp_auth import McpAuth
 from .routers import browse, decks
 from .routers import notes as notes_router
 from .routers import hub as hub_router
@@ -522,8 +522,8 @@ def build_mcp(app: FastAPI, settings: Settings) -> McpApp:
         transport_security=_transport_security(settings),
         max_request_body_size=_MAX_MCP_BODY,
     )
-    verifier = OAuthVerifier(settings) if settings.mcp_oauth_enabled else None
-    return McpApp(McpAuth(_PathFix(sdk_app), settings, verifier), mcp)
+    store = app.state.oauth if settings.mcp_oauth_enabled else None
+    return McpApp(McpAuth(_PathFix(sdk_app), settings, store), mcp)
 
 
 __all__ = ["INSTRUCTIONS", "McpApp", "NoteInput", "NoteView", "build_mcp"]

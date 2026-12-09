@@ -9,6 +9,9 @@
 import type {
   ApiToken,
   ApiTokenCreated,
+  OAuthDecision,
+  OAuthGrant,
+  OAuthRequestInfo,
   AuthLogout,
   AuthUser,
   CardPreview,
@@ -187,6 +190,13 @@ export const api = {
   updateToken: (id: string, patch: { scope?: TokenScope }) =>
     request<ApiToken>('PATCH', `/tokens/${id}`, patch),
   deleteToken: (id: string) => request<void>('DELETE', `/tokens/${id}`),
+
+  /* ---- app collegate con OAuth al server MCP (solo dalla sessione di una persona) ---- */
+  oauthRequest: (id: string) => request<OAuthRequestInfo>('GET', `/oauth/requests/${encodeURIComponent(id)}`),
+  oauthApprove: (id: string) => request<OAuthDecision>('POST', `/oauth/requests/${encodeURIComponent(id)}/approve`),
+  oauthReject: (id: string) => request<OAuthDecision>('POST', `/oauth/requests/${encodeURIComponent(id)}/reject`),
+  oauthGrants: () => request<OAuthGrant[]>('GET', '/oauth/grants'),
+  revokeOAuthGrant: (id: string) => request<void>('DELETE', `/oauth/grants/${id}`),
 
   /** Ponte del telecomando: solo nell'app desktop (la chiave la aggiunge Electron). */
   remoteBridge: () => request<RemoteBridgeStatus>('GET', '/desktop/remote-bridge'),

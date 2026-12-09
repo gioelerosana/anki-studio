@@ -43,16 +43,13 @@ class Settings(BaseSettings):
     anki_tv_session_days: float = Field(default=90, gt=0, le=400)
 
     # ---- server MCP (/mcp, docs/PIANO-HUB.md) --------------------------------------
-    # Spento = niente /mcp né .well-known. Gli accessi sono due: i token `ask_…` (e il vecchio
-    # ANKI_API_TOKEN) e, per l'app Claude, OAuth con un SECONDO provider Authentik. Il backend
-    # non è il client OAuth di quel provider (lo è Claude): riceve solo i JWT e ne verifica la
-    # firma con il JWKS, quindi non ha un client secret.
+    # Spento = niente /mcp, /api/oauth né .well-known. Gli accessi sono due: i token `ask_…` (e il
+    # vecchio ANKI_API_TOKEN) e OAuth 2.1, con Anki Studio stesso come authorization server
+    # (app/oauth.py): l'app Claude si registra da sola e l'utente approva nella PWA.
     anki_mcp_enabled: bool = True
-    # Issuer del provider/applicazione per Claude, es.
-    # https://auth.jshep.xyz/application/o/anki-studio-mcp/ (solo https). Vuoto = niente OAuth.
-    anki_mcp_oidc_issuer: str | None = None
-    # Client ID del provider: è il valore atteso nell'`aud` dei JWT (non l'URL della risorsa)
-    anki_mcp_oidc_client_id: str | None = None
+    # Spento = solo token Bearer su /mcp. Acceso, l'OAuth parte se c'è ANKI_PUBLIC_URL (l'issuer)
+    # e un login della PWA con cui approvare (OIDC, o ANKI_DEV_LOGIN in sviluppo).
+    anki_mcp_oauth: bool = True
 
     # ---- app desktop (apps/desktop) ---------------------------------------------------
     # L'app Electron avvia questo processo su 127.0.0.1 con una copia locale della collezione
@@ -120,8 +117,6 @@ class Settings(BaseSettings):
         "anki_oidc_issuer",
         "anki_oidc_client_id",
         "anki_public_url",
-        "anki_mcp_oidc_issuer",
-        "anki_mcp_oidc_client_id",
         mode="before",
     )
     @classmethod
@@ -160,25 +155,6 @@ class Settings(BaseSettings):
             raise ValueError("deve essere un URL http(s)://")
         return v
 
-    @field_validator("anki_mcp_oidc_issuer")
-    @classmethod
-    def _https_issuer(cls, v: str | None) -> str | None:
-        # i JWT valgono quanto il canale da cui arrivano le chiavi di verifica: solo TLS,
-        # senza eccezioni (nemmeno localhost: i test non fanno rete, usano un JWKS finto)
-        if v is not None and not v.startswith("https://"):
-            raise ValueError("ANKI_MCP_OIDC_ISSUER deve essere https://")
-        return v
-
-    @model_validator(mode="after")
-    def _mcp_oauth_complete(self):
-        mcp = (self.anki_mcp_oidc_issuer, self.anki_mcp_oidc_client_id)
-        if any(mcp) and not (all(mcp) and self.anki_public_url):
-            raise ValueError(
-                "OAuth di /mcp incompleto: servono ANKI_PUBLIC_URL, ANKI_MCP_OIDC_ISSUER "
-                "e ANKI_MCP_OIDC_CLIENT_ID"
-            )
-        return self
-
     @model_validator(mode="after")
     def _oidc_complete(self):
         oidc = (self.anki_oidc_issuer, self.anki_oidc_client_id, self.anki_oidc_client_secret)
@@ -207,7 +183,13 @@ class Settings(BaseSettings):
 
     @property
     def mcp_oauth_enabled(self) -> bool:
-        return self.anki_mcp_enabled and bool(self.anki_mcp_oidc_issuer)
+        return (
+            self.anki_mcp_enabled
+            and self.anki_mcp_oauth
+            and bool(self.anki_public_url)
+            and (self.oidc_enabled or self.anki_dev_login)
+            and not self.desktop_mode
+        )
 
     @property
     def mcp_resource_url(self) -> str | None:
@@ -251,6 +233,11 @@ class Settings(BaseSettings):
     def devices_path(self) -> Path:
         """Sessioni dei dispositivi collegati con un codice (app/devices.py)."""
         return self.anki_data_dir / "devices.json"
+
+    @property
+    def oauth_path(self) -> Path:
+        """Client e collegamenti OAuth di /mcp (app/oauth.py)."""
+        return self.anki_data_dir / "oauth.json"
 
     @property
     def journal_path(self) -> Path:
