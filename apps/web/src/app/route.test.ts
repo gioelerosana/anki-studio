@@ -18,4 +18,9 @@ describe('parentRoute', () => {
     expect(parentRoute(parseRoute('#/add?deck=12'))).toEqual({ name: 'study', deckId: 12 });
     expect(parentRoute(parseRoute('#/add'))).toEqual({ name: 'decks' });
   });
+
+  it('il consenso a un’app OAuth torna agli agenti, anche con la richiesta ancora nell’hash', () => {
+    expect(parseRoute('#/authorize?request=abc')).toEqual({ name: 'authorize' });
+    expect(parentRoute(parseRoute('#/authorize'))).toEqual({ name: 'settings', section: 'agents' });
+  });
 });

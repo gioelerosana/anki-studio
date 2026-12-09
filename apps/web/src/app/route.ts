@@ -17,7 +17,9 @@ export type Route =
   | { name: 'remote' }
   | { name: 'library' }
   /** «Collega un dispositivo»: il codice della TV (dal QR lo prende app/link.ts, mai dall'hash). */
-  | { name: 'link' };
+  | { name: 'link' }
+  /** Consenso a un'app che si collega al server MCP con OAuth (la richiesta la prende app/authorize.ts). */
+  | { name: 'authorize' };
 
 /** Sezioni delle impostazioni (#/settings/<sezione>); `decks` può aprire un mazzo (#/settings/decks/123). */
 export const SETTINGS_SECTIONS = ['decks', 'appearance', 'sync', 'agents', 'remote', 'devices', 'account', 'shortcuts', 'about'] as const;
@@ -44,6 +46,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'remote') return { name: 'remote' };
   if (parts[0] === 'library') return { name: 'library' };
   if (parts[0] === 'link') return { name: 'link' };
+  if (parts[0] === 'authorize') return { name: 'authorize' };
   return { name: 'decks' };
 }
 
@@ -62,6 +65,8 @@ export function routeToHash(route: Route): string {
       return '#/library';
     case 'link':
       return '#/link';
+    case 'authorize':
+      return '#/authorize';
     default:
       return '#/';
   }
@@ -99,6 +104,8 @@ export function parentRoute(route: Route): Route | null {
       return route.deckId ? { name: 'study', deckId: route.deckId } : { name: 'decks' };
     case 'link':
       return { name: 'settings', section: 'devices' };
+    case 'authorize':
+      return { name: 'settings', section: 'agents' };
     default:
       return { name: 'decks' };
   }

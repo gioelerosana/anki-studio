@@ -12,6 +12,7 @@ import { AddScreen } from './screens/AddScreen';
 import { DecksScreen } from './screens/DecksScreen';
 import { LibraryScreen } from './screens/LibraryScreen';
 import { LinkScreen } from './screens/LinkScreen';
+import { AuthorizeScreen } from './screens/AuthorizeScreen';
 import { RemoteScreen } from './screens/RemoteScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { StudyScreen } from './screens/StudyScreen';
@@ -75,6 +76,8 @@ function Screen({ route }: { route: Route }) {
       return <LibraryScreen />;
     case 'link':
       return <LinkScreen />;
+    case 'authorize':
+      return <AuthorizeScreen />;
     default:
       return <DecksScreen />;
   }

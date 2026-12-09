@@ -477,6 +477,36 @@ export interface ApiTokenCreated extends ApiToken {
   token: string;
 }
 
+/* ---- app collegate con OAuth al server MCP (specchio di schemas.py, backend/app/oauth.py) ---- */
+
+/** Cosa si vede prima di approvare un collegamento (#/authorize). */
+export interface OAuthRequestInfo {
+  /** Lo dichiara il client alla registrazione: un'indicazione, non una garanzia. */
+  client_name: string | null;
+  /** Dove torna il browser dopo la decisione: è l'host che conta. */
+  redirect_uri: string;
+  redirect_host: string;
+  /** Tag delle note che creerà: `agent::<agent>`. */
+  agent: string;
+  expires_in: number;
+}
+
+/** L'URL del client (con `code` o `error`) a cui mandare il browser. */
+export interface OAuthDecision {
+  redirect_to: string;
+}
+
+/** Un'app collegata (Impostazioni → Agenti). */
+export interface OAuthGrant {
+  id: string;
+  client_name: string | null;
+  agent: string;
+  username: string | null;
+  /** Secondi epoch. */
+  created_at: number;
+  last_used_at: number | null;
+}
+
 /** Un file da caricare nella cartella media (max 10 MB decodificati; immagini, audio, mp4/webm). */
 export interface MediaUpload {
   /** Nome desiderato: il backend lo sanifica e Anki può cambiarlo se esiste già un file diverso. */

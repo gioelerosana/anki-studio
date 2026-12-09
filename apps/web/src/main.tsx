@@ -1,13 +1,15 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { App } from './App';
+import { captureAuthorizeRequest } from './app/authorize';
 import { captureLinkCode } from './app/link';
 import { startAndroidApp } from './app/native';
 import './index.css';
 
-// Prima di tutto, anche del controllo della sessione: il codice di una TV nell'URL del QR non
-// deve finire nel `next` del login (app/link.ts).
+// Prima di tutto, anche del controllo della sessione: il codice di una TV nell'URL del QR e la
+// richiesta di un'app OAuth non devono finire nel `next` del login (app/link.ts, app/authorize.ts).
 captureLinkCode();
+captureAuthorizeRequest();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

@@ -83,6 +83,12 @@ const apiProxy: ProxyOptions = {
     proxy.on('proxyReqWs', (proxyReq) => proxyReq.removeHeader('origin'));
   },
 };
+const plainProxy: ProxyOptions = { target: apiTarget, changeOrigin: true };
+const backendProxy: Record<string, ProxyOptions> = {
+  '/api': apiProxy,
+  '/mcp': plainProxy,
+  '/.well-known': plainProxy,
+};
 
 export default defineConfig({
   base: '/',
@@ -109,13 +115,14 @@ export default defineConfig({
     allowedHosts: ['.ts.net'],
     // In sviluppo l'API gira a parte (pnpm dev:api): stessa origine grazie al proxy,
     // come in produzione, dove la PWA la serve lo stesso processo dell'API.
-    // ws: il telecomando è un WebSocket su /api/remote.
-    proxy: { '/api': apiProxy },
+    // ws: il telecomando è un WebSocket su /api/remote. /mcp e /.well-known: il server MCP e la
+    // scoperta del suo OAuth (gli endpoint OAuth sono sotto /api/oauth), per provare il collegamento di un agente anche in sviluppo.
+    proxy: backendProxy,
   },
   preview: {
     port: 4173,
     host: true,
     allowedHosts: ['.ts.net'],
-    proxy: { '/api': apiProxy },
+    proxy: backendProxy,
   },
 });
