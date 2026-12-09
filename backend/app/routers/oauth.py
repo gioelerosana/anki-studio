@@ -3,7 +3,7 @@
 Pubbliche, senza accesso (le chiamano il client e il browser dell'utente):
 - `GET /.well-known/oauth-protected-resource[/mcp]` (RFC 9728) e
   `GET /.well-known/oauth-authorization-server` (RFC 8414): la scoperta.
-- `POST /api/oauth/register` (RFC 7591): registrazione dinamica, solo client pubblici.
+- `POST /api/oauth/register` (RFC 7591): registrazione dinamica (`none`, `client_secret_post`, `client_secret_basic`).
 - `GET /api/oauth/authorize`: valida e porta il browser nella PWA, su `#/authorize`.
 - `POST /api/oauth/token`: codice + PKCE, o refresh token. `POST /api/oauth/revoke` (RFC 7009).
 
@@ -24,9 +24,10 @@ torna solo dopo che una persona ha visto la richiesta e ha scelto (approve/rejec
 
 from __future__ import annotations
 
+import base64
 import logging
 import time
-from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qs, unquote_plus, urlencode, urlsplit, urlunsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import JSONResponse, RedirectResponse, Response
@@ -34,10 +35,12 @@ from fastapi.responses import JSONResponse, RedirectResponse, Response
 from ..config import Settings, get_settings
 from ..oauth import (
     ACCESS_TTL_S,
+    AUTH_METHODS,
     MAX_CLIENT_NAME,
     MAX_REDIRECT_URIS,
     MAX_STATE_LEN,
     REQUEST_TTL_S,
+    Client,
     OAuthError,
     OAuthStore,
     PendingRequest,
@@ -151,8 +154,8 @@ def authorization_server_metadata(settings: Settings) -> dict:
         "response_modes_supported": ["query"],
         "grant_types_supported": ["authorization_code", "refresh_token"],
         "code_challenge_methods_supported": ["S256"],
-        "token_endpoint_auth_methods_supported": ["none"],
-        "revocation_endpoint_auth_methods_supported": ["none"],
+        "token_endpoint_auth_methods_supported": list(AUTH_METHODS),
+        "revocation_endpoint_auth_methods_supported": list(AUTH_METHODS),
         "authorization_response_iss_parameter_supported": True,
     }
 
@@ -215,19 +218,30 @@ async def register(request: Request):
         responses = _strings(body.get("response_types"), ["code"])
         if responses is None or not set(responses) <= {"code"}:
             raise OAuthError("invalid_client_metadata", "response_types: solo code")
-        # client pubblici e basta: qualunque metodo chiesto, la risposta dice `none` (RFC 7591 §3.2.1:
-        # il server può sostituire i valori che non supporta) e non c'è un secret da custodire
-        client = _store(request).register(name, uris)
+        auth_method = body.get("token_endpoint_auth_method")
+        if auth_method is None:
+            # default pubblico per i client MCP che omettono il campo (es. Claude / Inspector)
+            auth_method = "none"
+        elif not isinstance(auth_method, str) or auth_method not in AUTH_METHODS:
+            raise OAuthError(
+                "invalid_client_metadata",
+                f"token_endpoint_auth_method: solo {', '.join(AUTH_METHODS)}",
+            )
+        client, secret = _store(request).register(name, uris, auth_method)
     except OAuthError as e:
         return _error(e)
-    out = {
+    out: dict[str, object] = {
         "client_id": client.client_id,
         "client_id_issued_at": client.created_at,
         "redirect_uris": client.redirect_uris,
-        "token_endpoint_auth_method": "none",
+        "token_endpoint_auth_method": client.token_endpoint_auth_method,
         "grant_types": ["authorization_code", "refresh_token"],
         "response_types": ["code"],
     }
+    if secret is not None:
+        out["client_secret"] = secret
+        # RFC 7591 §3.2.1: 0 significa che il secret non scade
+        out["client_secret_expires_at"] = 0
     if client.client_name is not None:  # RFC 7591 §3.2.1: i campi senza valore si omettono
         out["client_name"] = client.client_name
     return JSONResponse(out, status_code=status.HTTP_201_CREATED, headers=_NO_STORE)
@@ -306,6 +320,59 @@ def _token_failure(request: Request) -> None:
     request.app.state.oauth_token_limiter.hit(client_key(request))
 
 
+def _basic_credentials(request: Request) -> tuple[str, str] | None:
+    """Estrae (client_id, client_secret) da `Authorization: Basic` (RFC 6749 §2.3.1)."""
+    header = request.headers.get("authorization")
+    if not header:
+        return None
+    scheme, _, encoded = header.partition(" ")
+    if scheme.lower() != "basic" or not encoded.strip():
+        raise OAuthError("invalid_client", "Schema Authorization non supportato", 401)
+    try:
+        raw = base64.b64decode(encoded.strip().encode("ascii"), validate=True).decode("utf-8")
+    except (ValueError, UnicodeDecodeError):
+        raise OAuthError("invalid_client", "Header Basic non valido", 401) from None
+    if ":" not in raw:
+        raise OAuthError("invalid_client", "Header Basic malformato", 401)
+    cid, secret = raw.split(":", 1)
+    return unquote_plus(cid), unquote_plus(secret)
+
+
+def _authenticate_client(
+    request: Request, params: dict[str, list[str]], *, required: bool = True
+) -> Client | None:
+    """Identifica e autentica il client su `/token` e `/revoke` (none, post o basic)."""
+    basic = _basic_credentials(request)
+    body_id = _single(params, "client_id")
+    body_secret = _single(params, "client_secret")
+    if basic is not None:
+        if body_secret is not None:
+            raise OAuthError("invalid_request", "Usa un solo metodo di autenticazione client")
+        client_id, client_secret = basic
+        if body_id is not None and body_id != client_id:
+            raise OAuthError("invalid_request", "client_id discordante tra header e corpo")
+        used_method = "client_secret_basic"
+    else:
+        client_id = body_id
+        client_secret = body_secret
+        used_method = "client_secret_post" if client_secret is not None else "none"
+    if not client_id:
+        if not required and used_method == "none":
+            return None
+        raise OAuthError("invalid_client", "client_id mancante", 401)
+    store = _store(request)
+    client = store.client(client_id)
+    if client is None:
+        raise OAuthError("invalid_client", "Client sconosciuto", 401)
+    if client.token_endpoint_auth_method == "none":
+        if used_method != "none":
+            raise OAuthError("invalid_client", "Client pubblico: non inviare client_secret", 401)
+        return client
+    if used_method != client.token_endpoint_auth_method or not store.verify_client_secret(client, client_secret):
+        raise OAuthError("invalid_client", "Credenziali client non valide", 401)
+    return client
+
+
 @public_router.post(f"{PREFIX}/token", dependencies=[Depends(enabled)])
 async def token(request: Request, settings: Settings = Depends(get_settings)):
     limiter: RateLimiter = request.app.state.oauth_token_limiter
@@ -319,23 +386,20 @@ async def token(request: Request, settings: Settings = Depends(get_settings)):
     try:
         params = await _form(request)
         grant_type = _single(params, "grant_type")
-        client_id = _single(params, "client_id")
-        if client_id is None:
-            raise OAuthError("invalid_client", "client_id mancante", 401)
+        client = _authenticate_client(request, params, required=True)
+        assert client is not None
         store = _store(request)
-        if store.client(client_id) is None:
-            raise OAuthError("invalid_client", "Client sconosciuto", 401)
         if grant_type == "authorization_code":
             code, redirect_uri, verifier = (_single(params, n) for n in ("code", "redirect_uri", "code_verifier"))
             if not code or not redirect_uri or not verifier:
                 raise OAuthError("invalid_request", "Servono code, redirect_uri e code_verifier")
-            pair = store.exchange_code(client_id, code, redirect_uri, verifier, _resource(params, settings))
+            pair = store.exchange_code(client.client_id, code, redirect_uri, verifier, _resource(params, settings))
         elif grant_type == "refresh_token":
             presented = _single(params, "refresh_token")
             if not presented:
                 raise OAuthError("invalid_request", "refresh_token mancante")
             _resource(params, settings)  # RFC 8707 §2.2: anche nel rinnovo, se c'è, è questo server
-            pair = store.refresh(client_id, presented)
+            pair = store.refresh(client.client_id, presented)
         elif grant_type is None:
             raise OAuthError("invalid_request", "grant_type mancante")
         else:
@@ -361,13 +425,13 @@ async def revoke(request: Request):
     try:
         params = await _form(request)
         value = _single(params, "token")
-        client_id = _single(params, "client_id")
+        client = _authenticate_client(request, params, required=False)
         _single(params, "token_type_hint")  # accettato: il prefisso dice già che token è
         if not value:
             raise OAuthError("invalid_request", "token mancante")
     except OAuthError as e:
         return _error(e)
-    _store(request).revoke_token(value, client_id)
+    _store(request).revoke_token(value, client.client_id if client is not None else None)
     # RFC 7009 §2.2: 200 anche per un token sconosciuto (o di un altro client: non si dice)
     return Response(status_code=200, headers=_NO_STORE)
 

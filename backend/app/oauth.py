@@ -83,6 +83,7 @@ _USED_CODE_TTL_S = REQUEST_TTL_S
 
 # nome dell'agente (tag `agent::<slug>`) quando il client non dice come si chiama
 DEFAULT_AGENT = "oauth"
+AUTH_METHODS = ("none", "client_secret_post", "client_secret_basic")
 
 
 class OAuthError(Exception):
@@ -168,6 +169,8 @@ class Client:
     redirect_uris: list[str]
     created_at: int
     client_name: str | None = None
+    token_endpoint_auth_method: str = "none"
+    client_secret_hash: str | None = None
 
 
 @dataclass
@@ -327,13 +330,21 @@ class OAuthStore:
 
     # ---- registrazione (RFC 7591) ----------------------------------------------------------
 
-    def register(self, client_name: str | None, redirect_uris: list[str]) -> Client:
+    def register(
+        self,
+        client_name: str | None,
+        redirect_uris: list[str],
+        auth_method: str = "none",
+    ) -> tuple[Client, str | None]:
         now = int(time.time())
+        secret = secrets.token_urlsafe(32) if auth_method != "none" else None
         client = Client(
             client_id=secrets.token_urlsafe(24),
             redirect_uris=list(redirect_uris),
             created_at=now,
             client_name=client_name,
+            token_endpoint_auth_method=auth_method,
+            client_secret_hash=hash_secret(secret) if secret is not None else None,
         )
         with self._lock:
             self._prune(now)
@@ -357,12 +368,23 @@ class OAuthStore:
                         raise OAuthError("invalid_client_metadata", "Troppi client collegati: revocane qualcuno")
                     del self._clients[unused[0].client_id]
                 self._clients[client.client_id] = client
-        log.info("Client OAuth registrato", extra={"client_name": client_name})
-        return client
+        log.info(
+            "Client OAuth registrato",
+            extra={"client_name": client_name, "auth_method": auth_method},
+        )
+        return client, secret
 
     def client(self, client_id: str) -> Client | None:
         with self._lock:
             return self._clients.get(client_id)
+
+    @staticmethod
+    def verify_client_secret(client: Client, presented: str | None) -> bool:
+        if client.token_endpoint_auth_method == "none":
+            return presented is None
+        if not presented or not client.client_secret_hash:
+            return False
+        return hmac.compare_digest(hash_secret(presented), client.client_secret_hash)
 
     # ---- richieste in attesa (authorize → PWA) ---------------------------------------------
 

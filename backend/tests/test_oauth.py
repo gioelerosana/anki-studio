@@ -130,7 +130,7 @@ def test_metadata(c):
     assert meta["token_endpoint"] == f"{PUBLIC}/api/oauth/token"
     assert meta["registration_endpoint"] == f"{PUBLIC}/api/oauth/register"
     assert meta["code_challenge_methods_supported"] == ["S256"]
-    assert meta["token_endpoint_auth_methods_supported"] == ["none"]
+    assert meta["token_endpoint_auth_methods_supported"] == ["none", "client_secret_post", "client_secret_basic"]
     # niente Authentik di mezzo: il challenge di /mcp porta ai nostri metadati
     r = c.post("/mcp", json={}, headers={"Authorization": ""})
     assert r.status_code == 401
@@ -152,12 +152,12 @@ def test_oauth_needs_public_url_and_a_login(seeded):
 def test_register_public_client(c):
     r = c.post(
         "/api/oauth/register",
-        json={"client_name": "  Claude  ", "redirect_uris": [CALLBACK], "token_endpoint_auth_method": "client_secret_post"},
+        json={"client_name": "  Claude  ", "redirect_uris": [CALLBACK], "token_endpoint_auth_method": "none"},
     )
     assert r.status_code == 201
     body = r.json()
     assert body["client_name"] == "Claude" and body["redirect_uris"] == [CALLBACK]
-    # client pubblico comunque: nessun secret
+    # client pubblico: nessun secret
     assert body["token_endpoint_auth_method"] == "none" and "client_secret" not in body
     assert r.headers["cache-control"] == "no-store"
 
@@ -637,3 +637,142 @@ def test_revoke_is_not_lost_when_the_disk_fails(c, monkeypatch):
         store.refresh(client_id, tokens["refresh_token"])
     monkeypatch.undo()
     assert refresh(c, client_id, tokens["refresh_token"]).status_code == 200
+
+
+def test_confidential_client_secret_post_flow(c):
+    """Come il connettore MCP di Gemini via DCR: `client_secret_post` + PKCE."""
+    r = c.post(
+        "/api/oauth/register",
+        json={
+            "client_name": "Google",
+            "redirect_uris": [CALLBACK],
+            "token_endpoint_auth_method": "client_secret_post",
+        },
+    )
+    assert r.status_code == 201, r.text
+    reg = r.json()
+    client_id = reg["client_id"]
+    client_secret = reg["client_secret"]
+    assert reg["token_endpoint_auth_method"] == "client_secret_post"
+    assert reg["client_secret_expires_at"] == 0 and len(client_secret) >= 32
+    # su disco c'è solo l'hash del secret, mai il chiaro
+    saved = c.app.state.oauth.path.read_text()
+    assert client_secret not in saved
+
+    verifier, challenge = pkce()
+    params = approve(c, request_id(authorize(c, client_id, challenge)))
+
+    # senza secret o con secret sbagliato → 401 invalid_client (il codice resta integro)
+    assert exchange(c, client_id, params["code"], verifier).status_code == 401
+    assert exchange(c, client_id, params["code"], verifier, client_secret="sbagliato").status_code == 401
+
+    # metodo sbagliato (Basic invece di post) → 401
+    basic = base64.b64encode(f"{client_id}:{client_secret}".encode()).decode()
+    r = c.post(
+        "/api/oauth/token",
+        headers={"Authorization": f"Basic {basic}"},
+        data={
+            "grant_type": "authorization_code",
+            "code": params["code"],
+            "redirect_uri": CALLBACK,
+            "code_verifier": verifier,
+        },
+    )
+    assert r.status_code == 401
+
+    # con client_secret nel body → 200
+    r = exchange(c, client_id, params["code"], verifier, client_secret=client_secret)
+    assert r.status_code == 200, r.text
+    tokens = r.json()
+    assert tokens["access_token"].startswith("aso_") and tokens["refresh_token"].startswith("asr_")
+
+    # anche il refresh richiede client_secret
+    assert refresh(c, client_id, tokens["refresh_token"]).status_code == 401
+    r = c.post(
+        "/api/oauth/token",
+        data={
+            "grant_type": "refresh_token",
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "refresh_token": tokens["refresh_token"],
+        },
+    )
+    assert r.status_code == 200, r.text
+    new_refresh = r.json()["refresh_token"]
+
+    # revoca con client_secret sbagliato → 401; con quello giusto → 200
+    assert (
+        c.post("/api/oauth/revoke", data={"token": new_refresh, "client_id": client_id, "client_secret": "no"}).status_code
+        == 401
+    )
+    assert (
+        c.post(
+            "/api/oauth/revoke",
+            data={"token": new_refresh, "client_id": client_id, "client_secret": client_secret},
+        ).status_code
+        == 200
+    )
+
+
+def test_confidential_client_secret_basic_flow(c):
+    r = c.post(
+        "/api/oauth/register",
+        json={
+            "client_name": "BasicApp",
+            "redirect_uris": [CALLBACK],
+            "token_endpoint_auth_method": "client_secret_basic",
+        },
+    )
+    assert r.status_code == 201, r.text
+    reg = r.json()
+    client_id, client_secret = reg["client_id"], reg["client_secret"]
+    assert reg["token_endpoint_auth_method"] == "client_secret_basic"
+
+    verifier, challenge = pkce()
+    params = approve(c, request_id(authorize(c, client_id, challenge)))
+
+    # client_secret_post non vale per un client registrato come client_secret_basic
+    assert exchange(c, client_id, params["code"], verifier, client_secret=client_secret).status_code == 401
+
+    basic = base64.b64encode(f"{client_id}:{client_secret}".encode()).decode()
+    # doppio metodo (Basic + client_secret nel body) → 400 invalid_request
+    r = c.post(
+        "/api/oauth/token",
+        headers={"Authorization": f"Basic {basic}"},
+        data={
+            "grant_type": "authorization_code",
+            "code": params["code"],
+            "redirect_uri": CALLBACK,
+            "code_verifier": verifier,
+            "client_secret": client_secret,
+        },
+    )
+    assert r.status_code == 400 and r.json()["error"] == "invalid_request"
+
+    # con Basic → 200
+    r = c.post(
+        "/api/oauth/token",
+        headers={"Authorization": f"Basic {basic}"},
+        data={
+            "grant_type": "authorization_code",
+            "code": params["code"],
+            "redirect_uri": CALLBACK,
+            "code_verifier": verifier,
+        },
+    )
+    assert r.status_code == 200, r.text
+    # refresh con Basic → 200
+    r = c.post(
+        "/api/oauth/token",
+        headers={"Authorization": f"Basic {basic}"},
+        data={"grant_type": "refresh_token", "refresh_token": r.json()["refresh_token"]},
+    )
+    assert r.status_code == 200, r.text
+
+
+def test_register_rejects_unsupported_auth_method(c):
+    r = c.post(
+        "/api/oauth/register",
+        json={"redirect_uris": [CALLBACK], "token_endpoint_auth_method": "private_key_jwt"},
+    )
+    assert r.status_code == 400 and r.json()["error"] == "invalid_client_metadata"
